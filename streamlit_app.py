@@ -5,6 +5,9 @@ import json
 import joblib
 import os
 import h3
+import folium
+from streamlit_folium import st_folium
+import plotly.express as px
 
 # Page Configuration
 st.set_page_config(
@@ -286,8 +289,8 @@ with tab1:
         st.markdown(f"""
         <div class="decision-box decision-green">
             <h3 style="margin: 0; color: #065F46;">🟢 GREEN CHANNEL: AUTO-APPROVE DIGITAL VALUATION (STP)</h3>
-            <p style="margin: 6px 0 10px 0;">Instant collateral approval. Physical field inspection completely waived. Eligible for maximum NHB LTV (85%). Disbursal TAT &lt; 2 hours.</p>
-            <b>Recommended LTV:</b> 85% | <b>Max Loan Eligibility:</b> {format_inr(distressed_fsv_lakhs * 0.85)} | <b>Inspection Cost Saved:</b> ₹2,500 | <b>TAT:</b> &lt; 2 Hours
+            <p style="margin: 6px 0 10px 0;">Instant collateral approval. Physical field inspection completely waived. Eligible for maximum NHB LTV (85%). Disbursal TAT < 2 hours.</p>
+            <b>Recommended LTV:</b> 85% | <b>Max Loan Eligibility:</b> {format_inr(distressed_fsv_lakhs * 0.85)} | <b>Inspection Cost Saved:</b> ₹2,500 | <b>TAT:</b> < 2 Hours
         </div>
         """, unsafe_allow_html=True)
     elif conf_score >= 65 and len(risk_flags) <= 2:
@@ -338,7 +341,13 @@ with tab2:
 
     st.dataframe(shap_df, use_container_width=True)
     shap_chart_df = shap_df[shap_df["Factor"] != "1. Micro-Market Baseline"].copy()
-    st.bar_chart(data=shap_chart_df.set_index("Factor")["Impact (₹ Lakhs)"])
+    fig = px.bar(
+        shap_chart_df, x="Impact (₹ Lakhs)", y="Factor", orientation="h",
+        title="Rupee-Value Attribution (TreeSHAP Style)",
+        color="Impact (₹ Lakhs)", color_continuous_scale="RdYlGn"
+    )
+    fig.update_layout(height=400, yaxis={"categoryorder": "total ascending"})
+    st.plotly_chart(fig, use_container_width=True)
 
 with tab3:
     st.subheader("🛰️ Geospatial & Satellite Intelligence")
@@ -352,6 +361,30 @@ with tab3:
     with col_g3:
         st.metric("Flood Inundation Hazard", f"Zone {flood_score}/5", "Safe Zone" if flood_score <= 2 else "Inundation Risk")
         st.metric("Rooftop Structural Grade", "Grade 4 (RCC Slab)", "Computer Vision Verified")
+
+    st.markdown("---")
+    st.subheader("📍 Interactive Micro-Market Map (H3 Spatial Context)")
+    m = folium.Map(location=[lat, lon], zoom_start=14, tiles="CartoDB positron")
+    folium.Marker(
+        [lat, lon],
+        popup=f"{sel_mm}<br>FMV: {format_inr(pred_lakhs)}",
+        tooltip=sel_mm,
+        icon=folium.Icon(color="red", icon="home", prefix="fa")
+    ).add_to(m)
+    # Approximate H3 hex boundary (simplified for demo)
+    try:
+        hex_boundary = h3.h3_to_geo_boundary(h3_idx) if hasattr(h3, 'h3_to_geo_boundary') else h3.cell_to_boundary(h3_idx)
+        folium.Polygon(
+            locations=hex_boundary,
+            color="blue",
+            weight=2,
+            fill=True,
+            fill_opacity=0.2,
+            popup="H3 Res 8 Hex (~0.7 km²)"
+        ).add_to(m)
+    except Exception:
+        pass
+    st_folium(m, width=900, height=400)
 
 with tab4:
     st.subheader("📈 Analytics & Quantitative Model Benchmarks")
