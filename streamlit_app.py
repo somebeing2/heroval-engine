@@ -364,7 +364,8 @@ with tab3:
 
     st.markdown("---")
     st.subheader("📍 Interactive Micro-Market Map (H3 Spatial Context)")
-    m = folium.Map(location=[lat, lon], zoom_start=14, tiles="CartoDB positron")
+    # Use free OpenStreetMap tiles (no API key required)
+    m = folium.Map(location=[lat, lon], zoom_start=14, tiles="OpenStreetMap")
     folium.Marker(
         [lat, lon],
         popup=f"{sel_mm}<br>FMV: {format_inr(pred_lakhs)}",
