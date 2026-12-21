@@ -19,7 +19,7 @@
 
 ## Executive Overview
 
-Collateral valuation remains one of the slowest and most expensive bottlenecks in Indian housing finance (3–7 days, ₹1,500–3,500 per file, ±18–25% inter-valuer variance).
+Collateral valuation remains one of the slowest and most expensive bottlenecks in Indian housing finance (3-7 days, ₹1,500-3,500 per file, ±18-25% inter-valuer variance).
 
 **HeroVal-AI** is a multi-modal geospatial AVM that fuses IGRS deeds, circle rates, RERA, Sentinel-2 NDVI/NDBI, OSM road graphs, flood hazard, and portal listings (with asking-price deflation). It produces explainable valuations with **Inductive Conformal Prediction** 90% bounds suitable for NHB/RBI audit.
 
@@ -30,7 +30,7 @@ Collateral valuation remains one of the slowest and most expensive bottlenecks i
 | MdAPE | ~14% | ~39% | **~8.6%** |
 | P10 (≤ ±10%) | ~0% | ~2% | **~55%** |
 | P20 (≤ ±20%) | 100% | ~7% | **~72%** |
-| Latency | 24–48 hrs | N/A | **<100 ms** |
+| Latency | 24-48 hrs | N/A | **<100 ms** |
 | Confidence | None | None | **90% Conformal** |
 
 ---
@@ -40,11 +40,11 @@ Collateral valuation remains one of the slowest and most expensive bottlenecks i
 This is a complete analytics project spanning the value chain:
 
 - **Descriptive**: H3 spatial distributions, micro-market medians, circle-rate disparity.
-- **Diagnostic**: Asking-price inflation (10–18%), cash-to-cheque spreads, spatial autocorrelation.
+- **Diagnostic**: Asking-price inflation (10-18%), cash-to-cheque spreads, spatial autocorrelation.
 - **Predictive**: LightGBM on 20+ engineered features + hierarchical spatial comps + conformal prediction.
 - **Prescriptive**: Green / Amber / Red tri-track routing with dynamic LTV and inspection waiver logic.
 
-Feature importance (spatial model): carpet area, H3 comps, circle rate, age, metro distance, road width, NDVI dominate — consistent with Indian real-estate economics.
+Feature importance (spatial model): carpet area, H3 comps, circle rate, age, metro distance, road width, NDVI dominate - consistent with Indian real-estate economics.
 
 ---
 
