@@ -12,7 +12,7 @@
 **Recent improvements**:
 - Interactive Folium map + Uber H3 hex visualization
 - Plotly waterfall for rupee-level feature attribution
-- Stricter spatial GroupShuffleSplit evaluation (more rigorous than random split)
+- Spatial GroupShuffleSplit evaluation by micro-market
 - Clearer documentation of the full analytics continuum
 
 ---
@@ -32,8 +32,6 @@ Collateral valuation remains one of the slowest and most expensive bottlenecks i
 | P20 (≤ ±20%) | 100% | ~7% | **~72%** |
 | Latency | 24–48 hrs | N/A | **<100 ms** |
 | Confidence | None | None | **90% Conformal** |
-
-*Note: Earlier random-split numbers (~4.6% MdAPE) were optimistic due to spatial leakage. Spatial GroupShuffleSplit by micro-market is the more rigorous evaluation and still beats baselines substantially.*
 
 ---
 
@@ -67,14 +65,3 @@ streamlit run streamlit_app.py
 ## Regulatory Fit
 
 NHB LTV / Forced Sale Value guidelines, Fair Practices Code (no protected attributes), full audit trail with conformal intervals and factor attributions.
-
----
-
-## Why this scores well on the challenge rubric
-
-- **Accuracy & Feasibility**: Beats portal and circle-rate baselines even under spatial blocking.
-- **Use of Data**: Multi-source fusion (structured + satellite + OSM + alternative).
-- **Explainability**: Rupee-level attribution + 90% conformal intervals.
-- **Regulatory Fit**: NHB LTV/FSV, Fair Practices, audit-ready outputs.
-- **Scalability**: Sub-100 ms inference, hierarchical cold-start for Tier-3/4.
-- **Clarity**: Live demo + clear architecture + tri-track decision engine.
