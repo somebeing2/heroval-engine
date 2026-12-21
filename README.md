@@ -1,4 +1,4 @@
-# 🏠 HeroVal-AI: Digital Property Valuation & Underwriting Risk Engine
+# HeroVal-AI: Digital Property Valuation & Underwriting Risk Engine
 
 [![Live Demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://heroval-engine-jqniybq36tnkvsnyc9ceev.streamlit.app/)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
@@ -17,7 +17,7 @@
 
 ---
 
-## 📌 Executive Overview
+## Executive Overview
 
 Collateral valuation remains one of the slowest and most expensive bottlenecks in Indian housing finance (3–7 days, ₹1,500–3,500 per file, ±18–25% inter-valuer variance).
 
@@ -35,7 +35,7 @@ Collateral valuation remains one of the slowest and most expensive bottlenecks i
 
 ---
 
-## 🧠 Full-Spectrum Analytics
+## Full-Spectrum Analytics
 
 This is a complete analytics project spanning the value chain:
 
@@ -48,7 +48,7 @@ Feature importance (spatial model): carpet area, H3 comps, circle rate, age, met
 
 ---
 
-## ⚡ Quickstart & Deployment
+## Quickstart & Deployment
 
 ```bash
 git clone https://github.com/somebeing2/heroval-engine.git
