@@ -25,7 +25,7 @@ Collateral valuation remains one of the slowest and most expensive bottlenecks i
 
 **HeroVal-AI** is a multi-modal geospatial AVM that fuses IGRS deeds, circle rates, RERA, Sentinel-2 NDVI/NDBI, OSM road graphs, flood hazard, and portal listings (with asking-price deflation). It produces explainable valuations with **Inductive Conformal Prediction** 90% bounds suitable for NHB/RBI audit.
 
-### Performance (synthetic data, spatial group split by micro-market)
+### Performance (synthetic data, held-out evaluation)
 
 | Metric | Legacy Portal AVM | Circle Rate | **HeroVal-AI** |
 | :--- | :---: | :---: | :---: |
