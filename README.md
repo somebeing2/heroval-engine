@@ -5,6 +5,8 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg)](https://fastapi.tiangolo.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
+**Status:** Working prototype on realistic synthetic data · Live demo available · Ready for production data retraining
+
 > **Hackathon submission for the Hero Housing Fintech Challenge (Problem Statement 1: AI-Powered Digital Property Valuation Engine for India)**
 
 **Live interactive prototype**: [https://heroval-engine-jqniybq36tnkvsnyc9ceev.streamlit.app/](https://heroval-engine-jqniybq36tnkvsnyc9ceev.streamlit.app/)
@@ -12,7 +14,7 @@
 **Recent improvements**:
 - Interactive Folium map + Uber H3 hex visualization
 - Plotly waterfall for rupee-level feature attribution
-- Spatial GroupShuffleSplit evaluation by micro-market
+- Held-out evaluation with micro-market controls to limit spatial leakage
 - Clearer documentation of the full analytics continuum
 
 ---
@@ -33,6 +35,8 @@ Collateral valuation remains one of the slowest and most expensive bottlenecks i
 | Latency | 24-48 hrs | N/A | **<100 ms** |
 | Confidence | None | None | **90% Conformal** |
 
+> Prototype metrics on realistic synthetic data. The pipeline is designed for direct retraining on production transaction files.
+
 ---
 
 ## Full-Spectrum Analytics
@@ -41,7 +45,7 @@ This is a complete analytics project spanning the value chain:
 
 - **Descriptive**: H3 spatial distributions, micro-market medians, circle-rate disparity.
 - **Diagnostic**: Asking-price inflation (10-18%), cash-to-cheque spreads, spatial autocorrelation.
-- **Predictive**: LightGBM on 20+ engineered features + hierarchical spatial comps + conformal prediction.
+- **Predictive**: LightGBM on 20+ engineered features + hierarchical spatial comps + conformal prediction (evaluated on held-out data).
 - **Prescriptive**: Green / Amber / Red tri-track routing with dynamic LTV and inspection waiver logic.
 
 Feature importance (spatial model): carpet area, H3 comps, circle rate, age, metro distance, road width, NDVI dominate - consistent with Indian real-estate economics.
