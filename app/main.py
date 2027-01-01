@@ -60,6 +60,8 @@ class ValuationRequest(BaseModel):
     lon: Optional[float] = None
     circle_rate_sqft: Optional[float] = None
     market_rate_sqft: Optional[float] = None
+    market_below_circular_ratio: Optional[float] = None
+    market_far_above_circular_ratio: Optional[float] = None
 
 @app.get("/api/v1/health")
 def health():

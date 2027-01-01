@@ -137,8 +137,9 @@ Indian real estate data is notorious for being fragmented across disparate state
    * Captures true legal consideration, stamp duty paid, and recorded carpet/built-up area.
 2. **Government Circle Rates (Guidance Values / Ready Reckoner / Circular Rate):**
    * Ingests survey-number and ward-level minimum government values.
-   * Acts as a non-breachable statutory valuation floor and stamp-duty style comparison.
+   * Acts as a statutory / stamp-duty reference. Circular Value = Circular Rate × area.
    * Property loadings are **not** calculated on the Circular Rate.
+   * The reported Fair Market Value is never raised to the Circular Value.
 3. **RERA Project Master Records:**
    * Validates project sanction dates, carpet area disclosure ratios (rera carpet vs super built-up), litigation status, and escrow account health.
 4. **Portal Listings with Asking-Price Deflation:**
@@ -232,13 +233,15 @@ The jury observed that submissions used the Circular Rate for valuation, while l
 Unloaded Market Value = Market Rate × carpet area
 Loading amount_i      = loading_percent_i × Market Rate × carpet area
 Loaded Market Value   = Unloaded Market Value + sum(Loading amount_i)
-Reported FMV          = max(Loaded Market Value, Circular Rate × carpet area)
+Reported FMV          = Loaded Market Value
+Lending value         = Loaded Market Value
 ```
 
 **What each rate is used for**
 
 * **Market Rate:** locality prevailing rate before property loadings. Preferred source is a caller-supplied `market_rate_sqft`. If it is missing, the prototype uses the synthetic micro-market baseline already in this repo and flags the fallback. The Circular Rate is never used as a silent Market Rate substitute.
-* **Circular Rate:** statutory / stamp-duty reference and valuation floor. Circular Value = Circular Rate × area, with no property loadings.
+* **Circular Rate:** statutory / stamp-duty reference. Circular Value = Circular Rate × area, with no property loadings. It is shown beside the FMV and is not used to raise a weak market value.
+* **Gap flags:** if Loaded Market Value is below Circular Value, flag `market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation`. If Loaded Market Value is more than 1.5× Circular Value, flag the case for review. Both thresholds are configurable (`market_below_circular_ratio`, default 1.0; `market_far_above_circular_ratio`, default 1.5).
 * **LightGBM estimate:** retained as a model cross-check. The conformal interval is calibrated on that model, not on the loading formula.
 
 **Where real Market Rate figures would come from:** registered sale deeds on state IGRS portals, deflated portal comparables, and empanelled valuer surveys. The `base_sqft` figures in this prototype are synthetic placeholders, not live market quotes.
@@ -573,7 +576,7 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/valuate \
     "rera_approved": 1
   }'
 ```
-* **Output:** Loaded Market Valuation = **₹159.69 Lakhs** using the flagged prototype Market Rate baseline of ₹8,200/sq.ft and the preset rooftop grade 5. Circular Value remains **₹82.36 Lakhs** with no loadings. The LightGBM cross-check remains about **₹141.96 Lakhs**. Decision = **GREEN CHANNEL (AUTO-APPROVE STP)**. These rupee figures use the synthetic prototype baselines in this repository. If Market Rate is left blank, the UI flags the prototype fallback.
+* **Output:** Loaded Market Valuation = **₹159.69 Lakhs** using the flagged prototype Market Rate baseline of ₹8,200/sq.ft and the preset rooftop grade 5. Lending value is the same ₹159.69 Lakhs. Circular Value remains **₹82.36 Lakhs** with no loadings. The ratio is about 1.94×, above the default 1.5× review threshold, so the case is flagged for desktop review. The LightGBM cross-check remains about **₹141.96 Lakhs**. These rupee figures use the synthetic prototype baselines in this repository. If Market Rate is left blank, the UI flags the prototype fallback.
 
 #### Test Case 2: Peripheral Unapproved Plot with Narrow Road (Red Channel Trigger)
 ```bash
@@ -595,7 +598,7 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/valuate \
     "flood_hazard_score": 4
   }'
 ```
-* **Output:** FMV = **₹67.12 Lakhs**, Decision = **RED CHANNEL: PHYSICAL FIELD INSPECTION TRIGGERED**, Flagged Anomalies = `['Non-RERA / Unapproved Layout Risk (-18% discount applied)', 'Sub-standard Access Road (16.0 ft < 20 ft threshold)', 'Elevated Flood Hazard (Score: 4/5)']`, Recommended LTV = **65%**.
+* **Output:** Reported FMV equals the Loaded Market Value and is not raised to the Circular Value. Decision = **RED CHANNEL: PHYSICAL FIELD INSPECTION TRIGGERED**. The case also carries the flag `market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation` when Loaded Market Value is below Circular Value. Recommended LTV = **65%**.
 
 ---
 

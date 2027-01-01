@@ -32,6 +32,21 @@ PROTOTYPE_LOADING_SCHEDULE_NOTE = (
     "schedule in the organisers' clarification session."
 )
 
+# Lending review thresholds. Override per request with the same keys.
+# market_below_circular_ratio: flag when Loaded Market Value / Circular Value < this.
+# market_far_above_circular_ratio: flag for review when the same ratio > this.
+DEFAULT_MARKET_BELOW_CIRCULAR_RATIO = 1.0
+DEFAULT_MARKET_FAR_ABOVE_CIRCULAR_RATIO = 1.5
+
+MARKET_BELOW_CIRCULAR_FLAG = (
+    "market below circular rate: possible distressed locality or stale circular rate; "
+    "refer for physical valuation"
+)
+MARKET_FAR_ABOVE_CIRCULAR_FLAG = (
+    "market value is more than {threshold:g}x circular value: review for possible "
+    "overvaluation or under-declared registration"
+)
+
 MARKET_RATE_SOURCE_NOTES = {
     "user_supplied": (
         "Market Rate was supplied by the caller. Loadings are calculated "
@@ -246,8 +261,7 @@ def compute_loaded_market_valuation(
             }
         )
 
-    floor_applied = loaded_market_value_lakhs < circular_value_lakhs
-    reported_value_lakhs = max(loaded_market_value_lakhs, circular_value_lakhs)
+    reported_value_lakhs = loaded_market_value_lakhs
 
     return {
         "market_rate_sqft": round(market_rate_sqft, 2),
@@ -260,13 +274,71 @@ def compute_loaded_market_valuation(
         "circular_value_lakhs": round(circular_value_lakhs, 2),
         "circular_value_includes_loadings": False,
         "incorrect_circular_loaded_value_lakhs": round(incorrect_circular_loaded_lakhs, 2),
-        "statutory_floor_applied": floor_applied,
         "reported_value_lakhs": round(reported_value_lakhs, 2),
         "reported_rate_sqft": round((reported_value_lakhs * 100000.0) / carpet_sqft, 2) if carpet_sqft else 0.0,
         "loadings": loadings,
         "loading_schedule_note": PROTOTYPE_LOADING_SCHEDULE_NOTE,
         "relationship": (
+            "Reported Fair Market Value is the Loaded Market Value. "
             "Loadings are calculated on the Market Rate. "
-            "Circular Rate x area is the statutory reference / floor and does not receive these loadings."
+            "Circular Rate x area is the statutory / stamp-duty reference and does not receive these loadings. "
+            "The reported value is never raised to the Circular Value."
+        ),
+    }
+
+
+def resolve_gap_thresholds(prop_data: Optional[dict] = None) -> Dict[str, float]:
+    prop_data = prop_data or {}
+    below = prop_data.get("market_below_circular_ratio")
+    above = prop_data.get("market_far_above_circular_ratio")
+    if below is None:
+        below = DEFAULT_MARKET_BELOW_CIRCULAR_RATIO
+    if above is None:
+        above = DEFAULT_MARKET_FAR_ABOVE_CIRCULAR_RATIO
+    try:
+        below = float(below)
+        above = float(above)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Gap thresholds must be numeric.") from exc
+    if below <= 0 or above <= 0:
+        raise ValueError("Gap thresholds must be positive.")
+    return {
+        "market_below_circular_ratio": below,
+        "market_far_above_circular_ratio": above,
+    }
+
+
+def evaluate_market_circular_gap(
+    loaded_market_value_lakhs: float,
+    circular_value_lakhs: float,
+    thresholds: Optional[Dict[str, float]] = None,
+) -> Dict[str, Any]:
+    """Compare Loaded Market Value with Circular Value. Never changes the reported FMV."""
+    thresholds = thresholds or resolve_gap_thresholds()
+    below_ratio = thresholds["market_below_circular_ratio"]
+    above_ratio = thresholds["market_far_above_circular_ratio"]
+    ratio = (loaded_market_value_lakhs / circular_value_lakhs) if circular_value_lakhs > 0 else None
+
+    market_below_circular = bool(ratio is not None and ratio < below_ratio)
+    market_far_above_circular = bool(ratio is not None and ratio > above_ratio)
+
+    risk_flags = []
+    review_flags = []
+    if market_below_circular:
+        risk_flags.append(MARKET_BELOW_CIRCULAR_FLAG)
+    if market_far_above_circular:
+        review_flags.append(MARKET_FAR_ABOVE_CIRCULAR_FLAG.format(threshold=above_ratio))
+
+    return {
+        "loaded_to_circular_ratio": round(ratio, 4) if ratio is not None else None,
+        "market_below_circular": market_below_circular,
+        "market_far_above_circular": market_far_above_circular,
+        "thresholds": thresholds,
+        "risk_flags": risk_flags,
+        "review_flags": review_flags,
+        "lending_value_lakhs": round(loaded_market_value_lakhs, 2),
+        "note": (
+            "Lending / collateral value equals Loaded Market Value. "
+            "Circular Value is a statutory reference only and is not used to raise a weak market value."
         ),
     }

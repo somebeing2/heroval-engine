@@ -4,34 +4,32 @@ This note is for the January 2027 jury presentation. It records what changed aft
 
 > The jury observed that while teams have used the Circular Rate for valuation, the loading is supposed to be calculated based on the Market Rate, which was not accounted for in the submissions.
 
-The official Problem Statement text is not in this repository. The public challenge summary asks for fair market value using transaction data, government records, and property attributes. It does not define "loading" or "Market Rate" in the files we have. The rules below follow the jury sentence and are flagged for the clarification session.
+The official PS1 brief asks for fair market value for risk-based lending. It does not define "loading" or "Market Rate". Those terms came from the later jury feedback.
 
-## Before
-
-* The headline value was a LightGBM estimate.
-* Circle Rate was a model feature, a conformal floor, and `Circle Rate × area`.
-* Explainability percentages were applied to the synthetic micro-market `base_sqft`.
-* There was no Market Rate input, and the word "loading" did not appear in the code.
-* Circle Value itself had no property loadings.
-
-## After
+## Current rule
 
 ```
 Loading amount = loading % × Market Rate × area
 Loaded Market Value = Market Rate × area × (1 + sum of loading %)
+Reported FMV = Loaded Market Value
+Lending / collateral value = Loaded Market Value
 Circular Value = Circular Rate × area
-Reported FMV = max(Loaded Market Value, Circular Value)
 ```
 
-* Loadings are calculated on Market Rate.
-* Circular Rate remains the statutory reference / floor.
-* `market_rate_sqft` is an explicit input.
-* If Market Rate is omitted, the prototype micro-market baseline is used and flagged.
-* Circular Rate is never copied into Market Rate as a silent fallback.
+The reported value is never raised to the Circular Value. Raising a weak market value to the circular rate would inflate collateral exactly when market evidence is weakest.
+
+## Gap flags
+
+Thresholds are configurable on each valuation request:
+
+| Parameter | Default | Flag |
+| :--- | ---: | :--- |
+| `market_below_circular_ratio` | 1.0 | If Loaded Market Value / Circular Value is below this: `market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation` |
+| `market_far_above_circular_ratio` | 1.5 | If the same ratio is above this: flag for review, because a large gap can signal overvaluation or under-declared registration |
 
 ## Worked example (Whitefield 3BHK prototype)
 
-Inputs: 1,420 sq.ft, floor 7 of 16, age 2.5 years, 50 ft road, 0.8 km to metro, amenities 9/10, RERA approved.
+Inputs: 1,420 sq.ft, floor 7 of 16, age 2.5 years, 50 ft road, 0.8 km to metro, amenities 9/10, RERA approved, rooftop grade 5.
 
 | Figure | Amount |
 | :--- | ---: |
@@ -42,9 +40,12 @@ Inputs: 1,420 sq.ft, floor 7 of 16, age 2.5 years, 50 ft road, 0.8 km to metro, 
 | Prototype Market Rate baseline (synthetic, flagged fallback) | ₹8,200 / sq.ft |
 | Unloaded market value | ₹116.44 Lakhs |
 | Loadings calculated on Market Rate | ₹43.25 Lakhs |
-| Loaded Market Valuation (new headline) | ₹159.69 Lakhs |
+| Loaded Market Valuation / lending value | ₹159.69 Lakhs |
+| Loaded / Circular ratio | 1.94×, flagged for review |
 
-The ₹159.69 Lakhs figure uses rooftop grade 5, matching the Whitefield preset. If rooftop grade is left at the engine default of 4, the same case is ₹156.78 Lakhs.
+## Electronic City high-risk prototype
+
+Loaded Market Value is ₹53.00 Lakhs with the preset inputs. Circular Value is ₹67.20 Lakhs. The engine does not raise FMV to ₹67.20 Lakhs. It flags: `market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation`.
 
 These Market Rate and Circular Rate figures are the synthetic prototype baselines already stored in this repository. They are not live market quotes.
 
@@ -54,5 +55,5 @@ These Market Rate and Circular Rate figures are the synthetic prototype baseline
 2. Should loadings be additive percentages of Market Rate, or multiplicative factors?
 3. Which loadings does the problem statement require: floor, amenities, view, age, frontage, corner plot, parking?
 4. Should Circular Rate still receive statutory stamp-duty loadings, kept separate from the market valuation?
-5. If loaded Market Value is below Circular Value, should the reported figure be raised to the Circular floor?
+5. Are the default gap thresholds of 1.0× and 1.5× the review levels the jury wants?
 6. Is a flagged prototype baseline acceptable for the demo, or must every valuation require a supplied Market Rate?

@@ -250,7 +250,10 @@ add_body_p(
     "The jury observed that Circular Rate had been used for valuation, while loadings are supposed to be calculated on the Market Rate. "
     "The reported Fair Market Value is now Market Rate x area x (1 + sum of property loadings). "
     "Each loading rupee amount equals loading percent x Market Rate x area. "
-    "Circular Rate x area remains the statutory reference and floor, and does not receive these loadings.",
+    "Reported Fair Market Value and lending value equal the Loaded Market Value and are never raised to the Circular Value. "
+    "Circular Rate x area remains the statutory / stamp-duty reference and does not receive these loadings. "
+    "If Loaded Market Value is below Circular Value, the case is flagged for physical valuation. "
+    "If it is more than 1.5x Circular Value, the case is flagged for review. Both thresholds are configurable.",
     bold_prefix="Corrected method: "
 )
 add_body_p(

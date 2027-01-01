@@ -417,7 +417,7 @@
             <div class="form-group">
               <label>Road Access Width (Right of Way): <span id="roadWidthVal" class="slider-val">50 ft</span></label>
               <div class="slider-container">
-                <input type="range" id="road_width_ft" min="15" max="100" step="5" value="50" oninput="document.getElementById('roadWidthVal').innerText = this.value + ' ft'" />
+                <input type="range" id="road_width_ft" min="15" max="100" step="1" value="50" oninput="document.getElementById('roadWidthVal').innerText = this.value + ' ft'" />
               </div>
               <small style="color: #64748B; font-size: 0.72rem;">*Key Indian factor: &lt;20ft triggers liquidity & fire clearance penalties.</small>
             </div>
@@ -472,7 +472,7 @@
               <div class="form-group">
                 <label for="circle_rate_sqft">Circular Rate (₹ / sq.ft)</label>
                 <input type="number" id="circle_rate_sqft" placeholder="Leave blank for locality Circular Rate" min="1" />
-                <small style="color: #64748B; font-size: 0.72rem;">Statutory reference / floor only. Loadings are not applied to this rate.</small>
+                <small style="color: #64748B; font-size: 0.72rem;">Statutory / stamp-duty reference only. Loadings are not applied to this rate, and FMV is never raised to it.</small>
               </div>
             </div>
 
@@ -867,8 +867,12 @@
       document.getElementById("resCompCircle").innerText = `Market Rate ₹${Number(v.market_rate_sqft).toLocaleString("en-IN")}/sq.ft · Circular Rate ₹${Number(v.circular_rate_sqft).toLocaleString("en-IN")}/sq.ft · ${v.market_to_circle_ratio}x`;
       const notes = [];
       if (v.market_rate_fallback_used) notes.push(v.market_rate_note);
-      if (v.statutory_floor_applied) {
-        notes.push(`Circular Rate floor applied: loaded Market Valuation ${formatLakhsCr(v.loaded_market_value_lakhs)} was below Circular Value ${formatLakhsCr(v.government_circle_value_lakhs)}, so the reported FMV was raised to the Circular floor.`);
+      notes.push(`Lending value ${formatLakhsCr(v.lending_value_lakhs)} equals Loaded Market Value. Circular Value is shown only as the statutory reference.`);
+      if (v.market_below_circular) {
+        notes.push("market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation");
+      }
+      if (v.market_far_above_circular) {
+        notes.push(`market value is more than ${v.gap_thresholds.market_far_above_circular_ratio}x circular value: review for possible overvaluation or under-declared registration`);
       }
       document.getElementById("resMarketNote").innerText = notes.join(" ");
 
@@ -890,8 +894,13 @@
 
       // Risk Flags
       const flagsDiv = document.getElementById("riskFlagsList");
-      if (d.risk_flags && d.risk_flags.length > 0) {
-        flagsDiv.innerHTML = "<strong>Flagged Risk Conditions:</strong><br/>" + d.risk_flags.map(f => "• " + f).join("<br/>");
+      const reviewFlags = d.review_flags || [];
+      if ((d.risk_flags && d.risk_flags.length > 0) || reviewFlags.length > 0) {
+        const riskHtml = (d.risk_flags || []).map(f => "• " + f).join("<br/>");
+        const reviewHtml = reviewFlags.map(f => "• " + f).join("<br/>");
+        flagsDiv.innerHTML =
+          (riskHtml ? "<strong>Flagged Risk Conditions:</strong><br/>" + riskHtml : "") +
+          (reviewHtml ? "<br/><strong>Flagged for review:</strong><br/>" + reviewHtml : "");
       } else {
         flagsDiv.innerHTML = "<span style='color: #059669;'>✓ Zero Risk Anomalies Detected (Clean Collateral Profile)</span>";
       }

@@ -103,7 +103,7 @@ def test_03_conformal_prediction_bounds(engine):
 
 # TEST 4: Statutory Mortgage Metrics (NHB/RBI Requirements)
 def test_04_statutory_mortgage_metrics(engine):
-    """Test 4: Verify NHB/RBI statutory collateral metrics (RV, FSV, Circle Floor)."""
+    """Test 4: Verify NHB/RBI statutory collateral metrics (RV, FSV, Circular Value reference)."""
     prop = {
         "city": "Delhi-NCR",
         "micro_market": "NCR_DwarkaExpressway",
@@ -170,9 +170,11 @@ def test_06_hero_housing_credit_decision_engine(engine):
         "road_width_ft": 50, "dist_metro_km": 0.8, "amenities_score": 9, "rera_approved": 1, "flood_hazard_score": 1
     }
     res1 = engine.valuate(p1)
-    assert res1["lender_underwriting_decision"]["decision_code"] == "APPROVE_STP"
-    assert res1["lender_underwriting_decision"]["recommended_ltv_pct"] == 85
-    assert res1["lender_underwriting_decision"]["inspection_cost_saved_inr"] == 2500
+    # Whitefield prototype Loaded Market Value is more than 1.5x Circular Value, so it is flagged for review.
+    assert res1["valuation_output"]["market_far_above_circular"] is True
+    assert res1["lender_underwriting_decision"]["decision_code"] == "DESKTOP_REVIEW"
+    assert res1["lender_underwriting_decision"]["recommended_ltv_pct"] == 75
+    assert res1["valuation_output"]["fair_market_value_lakhs"] == res1["valuation_output"]["loaded_market_value_lakhs"]
     
     p2 = {
         "city": "Bengaluru", "micro_market": "Bengaluru_ElectronicCity", "property_type": "Independent_House",
@@ -275,3 +277,57 @@ def test_11_incorrect_circular_loading_is_only_a_labelled_comparison(engine):
     assert val["fair_market_value_lakhs"] == val["loaded_market_value_lakhs"]
     assert val["fair_market_value_lakhs"] != val["incorrect_circular_loaded_value_lakhs"]
     assert "Market Rate" in val["relationship"]
+    assert val["fair_market_value_lakhs"] == val["lending_value_lakhs"]
+    assert "never raised" in val["relationship"]
+
+
+ELECTRONIC_CITY = {
+    "city": "Bengaluru",
+    "micro_market": "Bengaluru_ElectronicCity",
+    "property_type": "Independent_House",
+    "carpet_sqft": 1600,
+    "bhk": 3,
+    "floor": 1,
+    "total_floors": 2,
+    "age_years": 14.0,
+    "road_width_ft": 16,
+    "dist_metro_km": 7.5,
+    "amenities_score": 3,
+    "rera_approved": 0,
+    "satellite_ndvi": 0.20,
+    "satellite_density": 0.78,
+    "satellite_rooftop": 2,
+    "flood_hazard_score": 4,
+}
+
+
+def test_12_market_below_circular_flags_and_does_not_raise_fmv(engine):
+    res = engine.valuate(ELECTRONIC_CITY)
+    val = res["valuation_output"]
+    flags = res["lender_underwriting_decision"]["risk_flags"]
+    assert val["loaded_market_value_lakhs"] < val["government_circle_value_lakhs"]
+    assert val["fair_market_value_lakhs"] == val["loaded_market_value_lakhs"]
+    assert val["lending_value_lakhs"] == val["loaded_market_value_lakhs"]
+    assert val["fair_market_value_lakhs"] != val["government_circle_value_lakhs"]
+    assert val["market_below_circular"] is True
+    assert any("market below circular rate" in flag for flag in flags)
+    assert res["lender_underwriting_decision"]["decision_code"] == "PHYSICAL_INSPECT"
+
+
+def test_13_market_far_above_circular_is_flagged_for_review(engine):
+    res = engine.valuate(WHITEFIELD)
+    val = res["valuation_output"]
+    review_flags = res["lender_underwriting_decision"]["review_flags"]
+    assert val["loaded_to_circular_ratio"] > val["gap_thresholds"]["market_far_above_circular_ratio"]
+    assert val["market_far_above_circular"] is True
+    assert any("more than 1.5x circular value" in flag for flag in review_flags)
+    assert val["fair_market_value_lakhs"] == val["loaded_market_value_lakhs"]
+
+
+def test_14_gap_thresholds_are_configurable(engine):
+    relaxed = dict(WHITEFIELD)
+    relaxed["market_far_above_circular_ratio"] = 3.0
+    res = engine.valuate(relaxed)
+    assert res["valuation_output"]["market_far_above_circular"] is False
+    assert res["valuation_output"]["gap_thresholds"]["market_far_above_circular_ratio"] == 3.0
+    assert res["lender_underwriting_decision"]["decision_code"] == "APPROVE_STP"

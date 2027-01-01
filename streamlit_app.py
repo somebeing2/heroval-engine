@@ -261,6 +261,17 @@ with tab1:
     else:
         st.info(valuation["market_rate_note"])
     st.write(
+        f"Lending value: {format_inr(valuation['lending_value_lakhs'])} "
+        f"(equals Loaded Market Value). Circular Value is the statutory reference only."
+    )
+    if valuation["market_below_circular"]:
+        st.error("market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation")
+    if valuation["market_far_above_circular"]:
+        st.warning(
+            f"market value is more than {valuation['gap_thresholds']['market_far_above_circular_ratio']}x circular value: "
+            "review for possible overvaluation or under-declared registration"
+        )
+    st.write(
         f"Market Rate: ₹{valuation['market_rate_sqft']:,.0f}/sq.ft · "
         f"Unloaded market value: {format_inr(valuation['unloaded_market_value_lakhs'])} · "
         f"Loadings on Market Rate: {format_inr(valuation['total_loading_lakhs'])} · "
@@ -285,7 +296,8 @@ with tab1:
 
     # Underwriting Decision Banner
     st.subheader("🏦 Hero Housing Finance Technical Underwriting Decision")
-    if conf_score >= 80 and len(risk_flags) == 0:
+    decision_code = decision["decision_code"]
+    if decision_code == "APPROVE_STP":
         st.markdown(f"""
         <div class="decision-box decision-green">
             <h3 style="margin: 0; color: #065F46;">🟢 GREEN CHANNEL: AUTO-APPROVE DIGITAL VALUATION (STP)</h3>
@@ -293,7 +305,7 @@ with tab1:
             <b>Recommended LTV:</b> 85% | <b>Max Loan Eligibility:</b> {format_inr(distressed_fsv_lakhs * 0.85)} | <b>Inspection Cost Saved:</b> ₹2,500 | <b>TAT:</b> < 2 Hours
         </div>
         """, unsafe_allow_html=True)
-    elif conf_score >= 65 and len(risk_flags) <= 2:
+    elif decision_code == "DESKTOP_REVIEW":
         st.markdown(f"""
         <div class="decision-box decision-amber">
             <h3 style="margin: 0; color: #92400E;">🟡 AMBER CHANNEL: DESKTOP HYBRID TECHNICAL REVIEW</h3>
@@ -310,9 +322,12 @@ with tab1:
         </div>
         """, unsafe_allow_html=True)
 
+    review_flags = decision.get("review_flags") or []
     if risk_flags:
         st.warning("⚠️ **Flagged Risk Conditions:**\n" + "\n".join([f"- {rf}" for rf in risk_flags]))
-    else:
+    if review_flags:
+        st.warning("**Flagged for review:**\n" + "\n".join([f"- {rf}" for rf in review_flags]))
+    if not risk_flags and not review_flags:
         st.success("✅ **Zero Risk Anomalies Detected** — Clean collateral profile.")
 
 with tab2:

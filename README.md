@@ -33,7 +33,13 @@ The reported Fair Market Value is a **loaded Market Rate valuation**:
 
 Each loading rupee amount is `loading % × Market Rate × area`. Loadings cover property type, road/frontage, metro proximity, age, amenities, RERA/title, satellite view/environment, and floor rise.
 
-The **Circular Rate** (circle rate / guidance value / ready reckoner) is kept as a statutory reference and floor: `Circular Value = Circular Rate × area`. Property loadings are **not** applied to the Circular Rate.
+The reported Fair Market Value and the lending / collateral value are both the Loaded Market Value. They are never raised to the Circular Value.
+
+The **Circular Rate** (circle rate / guidance value / ready reckoner) is kept as a statutory / stamp-duty reference: `Circular Value = Circular Rate × area`. Property loadings are **not** applied to the Circular Rate.
+
+Gap flags, with configurable thresholds:
+- If Loaded Market Value / Circular Value is below `market_below_circular_ratio` (default `1.0`): `market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation`.
+- If that ratio is above `market_far_above_circular_ratio` (default `1.5`): flag for review, because a large gap can signal overvaluation or under-declared registration.
 
 If no Market Rate is supplied, the prototype uses the synthetic micro-market baseline already stored in this repository and **flags** that fallback. It never silently reuses the Circular Rate as the Market Rate. Real Market Rate figures should come from registered IGRS deeds, deflated portal comparables, or empanelled valuer surveys. The micro-market baselines in this prototype are synthetic and are labelled as such.
 

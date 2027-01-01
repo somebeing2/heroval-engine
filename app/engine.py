@@ -11,7 +11,9 @@ try:
         MarketRateUnavailableError,
         compute_loaded_market_valuation,
         compute_loading_schedule,
+        evaluate_market_circular_gap,
         resolve_circular_rate,
+        resolve_gap_thresholds,
         resolve_market_rate,
     )
 except ImportError:
@@ -19,7 +21,9 @@ except ImportError:
         MarketRateUnavailableError,
         compute_loaded_market_valuation,
         compute_loading_schedule,
+        evaluate_market_circular_gap,
         resolve_circular_rate,
+        resolve_gap_thresholds,
         resolve_market_rate,
     )
 
@@ -124,9 +128,14 @@ class HeroValEngine:
         df_in["property_type"] = df_in["property_type"].astype("category")
 
         model_pred_lakhs = float(self.model.predict(df_in)[0])
-        pred_lakhs = float(loaded["reported_value_lakhs"])
+        pred_lakhs = float(loaded["loaded_market_value_lakhs"])
         pred_inr = pred_lakhs * 100000.0
         rate_sqft = pred_inr / carpet_sqft if carpet_sqft > 0 else 0.0
+        gap = evaluate_market_circular_gap(
+            pred_lakhs,
+            loaded["circular_value_lakhs"],
+            resolve_gap_thresholds(prop_data),
+        )
 
         # Conformal interval remains calibrated on the LightGBM residual model.
         conf_lower_lakhs = max(model_pred_lakhs * (1 - self.q_90_rel), (circle_rate_sqft * carpet_sqft) / 100000.0 * 0.95)
@@ -168,8 +177,21 @@ class HeroValEngine:
             risk_flags.append("High Registry-to-Market Disparity (Potential cash component / under-reporting)")
         if age_years > 20:
             risk_flags.append(f"Aging Structure ({age_years} yrs - residual economic life reduced)")
+        risk_flags.extend(gap["risk_flags"])
+        review_flags = list(gap["review_flags"])
 
-        if conf_score >= 80 and len(risk_flags) == 0:
+        if gap["market_below_circular"]:
+            decision = "RED CHANNEL: PHYSICAL FIELD INSPECTION TRIGGERED"
+            decision_code = "PHYSICAL_INSPECT"
+            decision_color = "rose"
+            action_desc = (
+                "Loaded Market Value is below Circular Value. "
+                "Refer for physical valuation. Do not raise the collateral value to the Circular Rate."
+            )
+            recommended_ltv_pct = 65
+            inspection_saved_inr = 0
+            tat_hours = 48.0
+        elif conf_score >= 80 and len(risk_flags) == 0 and len(review_flags) == 0:
             decision = "GREEN CHANNEL: AUTO-APPROVE DIGITAL VALUATION (STP)"
             decision_code = "APPROVE_STP"
             decision_color = "emerald"
@@ -177,11 +199,16 @@ class HeroValEngine:
             recommended_ltv_pct = 85
             inspection_saved_inr = 2500
             tat_hours = 0.1
-        elif conf_score >= 65 and len(risk_flags) <= 2:
+        elif (conf_score >= 65 and len(risk_flags) <= 2) or (len(review_flags) > 0 and len(risk_flags) == 0 and conf_score >= 65):
             decision = "AMBER CHANNEL: DESKTOP HYBRID TECHNICAL REVIEW"
             decision_code = "DESKTOP_REVIEW"
             decision_color = "amber"
             action_desc = "AI report and satellite imagery routed to in-house technical manager for 10-minute desktop sign-off. Recommended LTV capped at 75%."
+            if review_flags:
+                action_desc = (
+                    "Market-to-Circular gap flagged for review. "
+                    "Desktop technical sign-off required before relying on the Loaded Market Value."
+                )
             recommended_ltv_pct = 75
             inspection_saved_inr = 1800
             tat_hours = 0.5
@@ -216,16 +243,6 @@ class HeroValEngine:
                     ),
                 }
             )
-        if loaded["statutory_floor_applied"]:
-            explainability_factors.append(
-                {
-                    "factor": "Circular Rate Statutory Floor",
-                    "impact_lakhs": round(circle_val_lakhs - loaded["loaded_market_value_lakhs"], 2),
-                    "impact_type": "positive",
-                    "description": "Loaded Market Valuation raised to Circular Rate × area",
-                }
-            )
-
         return {
             "property_summary": {
                 "city": city,
@@ -253,7 +270,11 @@ class HeroValEngine:
                 "loaded_market_value_lakhs": loaded["loaded_market_value_lakhs"],
                 "total_loading_pct": loaded["total_loading_pct"],
                 "total_loading_lakhs": loaded["total_loading_lakhs"],
-                "statutory_floor_applied": loaded["statutory_floor_applied"],
+                "lending_value_lakhs": gap["lending_value_lakhs"],
+                "loaded_to_circular_ratio": gap["loaded_to_circular_ratio"],
+                "market_below_circular": gap["market_below_circular"],
+                "market_far_above_circular": gap["market_far_above_circular"],
+                "gap_thresholds": gap["thresholds"],
                 "circular_value_includes_loadings": False,
                 "incorrect_circular_loaded_value_lakhs": loaded["incorrect_circular_loaded_value_lakhs"],
                 "model_estimated_value_lakhs": round(model_pred_lakhs, 2),
@@ -294,6 +315,8 @@ class HeroValEngine:
                 "inspection_cost_saved_inr": inspection_saved_inr,
                 "underwriting_tat_hours": tat_hours,
                 "risk_flags": risk_flags,
+                "review_flags": review_flags,
+                "lending_value_lakhs": gap["lending_value_lakhs"],
             },
             "explainability_waterfall": explainability_factors,
             "satellite_geospatial_intelligence": {
