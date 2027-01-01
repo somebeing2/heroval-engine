@@ -5,7 +5,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg)](https://fastapi.tiangolo.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**Status:** Decision-support prototype on real listing data from about 2018–2020, index-adjusted with the RBI House Price Index to Q2 FY2026-27. Listing prices are not registered deed prices. Loadings are a lender policy schedule. The model is a cross-check. It does not replace an empanelled valuer.
+**Status:** Decision-support prototype on real listing data from about 2018–2020, index-adjusted with the RBI House Price Index to Q2 FY2026-27. Listing prices are not registered deed prices. Loadings are a lender policy schedule. The random-forest cross-check scored 22.90% MdAPE on an untouched locality-grouped test. The reported collateral value remains the loaded Market Rate. It does not replace an empanelled valuer.
 
 > **Hackathon submission for the Hero Housing Fintech Challenge (Problem Statement 1: AI-Powered Digital Property Valuation Engine for India)**
 

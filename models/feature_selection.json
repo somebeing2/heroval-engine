@@ -1,0 +1,25 @@
+{
+  "best_mean_families": "base+derived+location+osm_distance+knn",
+  "best_mean": 21.813,
+  "best_std": 0.552,
+  "one_se": 0.276,
+  "selected_families": "base+location+knn",
+  "selected_mean": 22.058,
+  "selected_std": 0.537,
+  "forward_families": [
+    "base",
+    "knn",
+    "location",
+    "listing_flags",
+    "osm_density"
+  ],
+  "backward_families": [
+    "base",
+    "derived",
+    "listing_flags",
+    "location",
+    "osm_distance",
+    "osm_density",
+    "knn"
+  ]
+}

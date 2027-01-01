@@ -16,6 +16,7 @@ import os
 from typing import Any, Dict, List, Optional
 
 import joblib
+import numpy as np
 import pandas as pd
 
 try:
@@ -60,7 +61,7 @@ LENDER_POLICY = {
 
 class HeroValEngine:
     def __init__(self, model_path: Optional[str] = None, calib_path: Optional[str] = None):
-        model_path = model_path or os.path.join(REPO_ROOT, "models", "heroval_lightgbm.pkl")
+        model_path = model_path or os.path.join(REPO_ROOT, "models", "grouped_rf.pkl")
         calib_path = calib_path or os.path.join(REPO_ROOT, "models", "conformal_calib.json")
         bundle = joblib.load(model_path)
         if isinstance(bundle, dict):
@@ -77,7 +78,14 @@ class HeroValEngine:
             self.global_rate = 5000.0
         with open(calib_path) as f:
             meta = json.load(f)
-        self.q_90_rel = float(meta["q_90_rel"])
+        grouped_path = os.path.join(REPO_ROOT, "models", "grouped_final.json")
+        if os.path.exists(grouped_path):
+            with open(grouped_path) as handle:
+                self.grouped_final = json.load(handle)
+            self.q_90_rel = float(self.grouped_final["intervals"]["q90"])
+        else:
+            self.grouped_final = {}
+            self.q_90_rel = float(meta["q_90_rel"])
         self.feature_cols = meta.get("feature_cols", [])
         self.benchmark = meta.get("benchmark_summary", {})
         rates = pd.read_csv(os.path.join(REPO_ROOT, "data", "processed", "locality_market_rates.csv"))
@@ -86,6 +94,9 @@ class HeroValEngine:
             (str(row.city), str(row.locality)): row for row in rates.itertuples(index=False)
         }
         self.city_rates = {str(row.city): row for row in city_rates.itertuples(index=False)}
+        ref_path = os.path.join(REPO_ROOT, "data", "processed", "knn_reference.csv")
+        self.knn_reference = pd.read_csv(ref_path) if os.path.exists(ref_path) else pd.DataFrame()
+        self.model_features = bundle.get("features") if isinstance(bundle, dict) else None
         self.micro_markets = {
             f"{city}|{locality}": {
                 "city": city,
@@ -167,24 +178,39 @@ class HeroValEngine:
             "No Market Rate was supplied and this city/locality is not in the listing-derived rate table."
         )
 
+    def _knn(self, city: str, lat, lon) -> tuple[float, float]:
+        city_rows = self.knn_reference[self.knn_reference["city"] == city] if len(self.knn_reference) else self.knn_reference
+        fallback = float(city_rows["rate_sqft"].median()) if len(city_rows) else self.global_rate
+        if lat is None or lon is None or pd.isna(lat) or pd.isna(lon) or len(city_rows) < 3:
+            return fallback, 25.0
+        lat1 = np.radians(float(lat))
+        lon1 = np.radians(float(lon))
+        lat2 = np.radians(city_rows["lat"].to_numpy())
+        lon2 = np.radians(city_rows["lon"].to_numpy())
+        dlat = lat2 - lat1
+        dlon = lon2 - lon1
+        a = np.sin(dlat / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin(dlon / 2) ** 2
+        dist = 6371 * 2 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
+        order = np.argsort(dist)[:15]
+        return float(np.median(city_rows["rate_sqft"].to_numpy()[order])), float(np.mean(dist[order]))
+
     def _model_frame(self, prop: Dict[str, Any], resolved: Dict[str, Any]) -> pd.DataFrame:
         city = resolved["city"] or "Unknown"
-        locality = resolved["locality"] or "Unknown"
-        city_rate = float(self.train_city_rates.get(city, self.global_rate))
-        locality_rate = float(self.train_locality_rates.get(f"{city}|{locality}", city_rate))
         lat = resolved.get("lat")
         lon = resolved.get("lon")
-        return pd.DataFrame([{
+        knn_rate, knn_distance = self._knn(city, lat, lon)
+        row = {
             "sqft": float(prop["carpet_sqft"]),
+            "knn_rate": knn_rate,
             "bhk": int(prop.get("bhk") or 2),
-            "rera": int(prop.get("rera_approved") if prop.get("rera_approved") is not None else -1),
-            "ready_to_move": int(prop.get("ready_to_move") if prop.get("ready_to_move") is not None else 1),
-            "under_construction": int(prop.get("under_construction") or 0),
-            "lat": float(lat) if lat is not None and pd.notna(lat) else 20.0,
+            "city_tier": int(city in {"Mumbai", "Delhi", "Bangalore", "Chennai", "Kolkata", "Hyderabad", "Pune", "Ahmedabad"}),
             "lon": float(lon) if lon is not None and pd.notna(lon) else 78.0,
-            "locality_rate_train": locality_rate,
-            "city_rate_train": city_rate,
-        }])
+            "lat": float(lat) if lat is not None and pd.notna(lat) else 20.0,
+            "knn_distance_km": knn_distance,
+            "rera": int(prop.get("rera_approved") if prop.get("rera_approved") is not None else -1),
+        }
+        features = self.model_features or list(row)
+        return pd.DataFrame([{name: row[name] for name in features}])
 
     def policy_loadings(self, prop: Dict[str, Any]) -> List[Dict[str, Any]]:
         policy = dict(LENDER_POLICY)

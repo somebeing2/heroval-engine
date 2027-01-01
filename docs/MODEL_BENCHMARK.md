@@ -1,5 +1,29 @@
 # Model benchmark
 
+## Grouped improvement round
+
+Feature selection and tuning used locality-grouped cross-validation on development localities only. The grouped test was scored once.
+
+| Model | Grouped CV MdAPE | Final grouped-test MdAPE | Final grouped-test MAPE |
+| :--- | ---: | ---: | ---: |
+| Locality/city median baseline | — | 25.84 | 34.87 |
+| Random forest | 21.01 | 22.90 | 36.52 |
+| Extra Trees | 21.46 | 23.36 | 37.43 |
+| XGBoost | 21.77 | 23.34 | 36.85 |
+| LightGBM | 21.84 | 24.00 | 38.33 |
+| CatBoost | 21.85 | 23.74 | 37.43 |
+| Ridge stack | 20.90 out of fold | 22.71 | 36.49 |
+| Simple blend | 21.08 out of fold | 22.70 | 36.60 |
+
+The stack beat the best single model by 0.11 MdAPE point on grouped CV, below the 0.5 point adoption margin. The random forest is the cross-check.
+
+Nominal 90% split-conformal intervals, calibrated on held-out development localities, covered 84.12% of the grouped test. Mean width was ₹138.07 lakhs. The previous grouped Extra Trees band covered 78.90%.
+
+Train MdAPE on the selected feature set was 17.37%, against validation MdAPE 22.06%. The gap is the generalisation cost of unseen localities.
+
+## Earlier benchmark
+
+
 Evaluation uses listing prices adjusted with the RBI House Price Index to Q2 FY2026-27. These are not registered deed prices.
 
 Locality median rates used as features were computed inside each training fold only. The locality-grouped holdout keeps every listing from a held-out locality out of training.
