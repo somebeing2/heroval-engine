@@ -1,110 +1,311 @@
 {
-  "data_status": "real_listing_prices",
-  "price_type": "listing_or_asking_price_not_registered_deed",
-  "raw_rows": 29451,
-  "cleaned_rows": 28220,
-  "cities": 252,
-  "localities": 6609,
-  "min_locality_n_for_market_rate": 10,
+  "india_cleaned_rows": 28474,
+  "bengaluru_cleaned_rows": 12685,
+  "combined_rows_after_adjusted_filter": 41153,
+  "target_quarter": "Q2 FY2026-27 (Jul-Sep 2026)",
+  "chosen_model": "extra_trees",
+  "choice_reason": "xgboost had the lowest grouped MdAPE (21.93%), but extra_trees was within 0.5 point (21.94%). The simpler model is kept as the cross-check.",
+  "final_conformal_q90_rel": 0.4181,
   "random_holdout": {
-    "model": {
-      "n": 5644,
-      "MdAPE": 15.73,
-      "MAPE": 24.08,
-      "P10": 33.01,
-      "P20": 59.3
-    },
     "locality_median_baseline": {
-      "n": 5644,
-      "MdAPE": 14.5,
-      "MAPE": 21.22,
-      "P10": 37.33,
-      "P20": 63.18
+      "metrics": {
+        "n": 8231,
+        "MdAPE": 16.09,
+        "MAPE": 23.95,
+        "P10": 34.53,
+        "P20": 58.02
+      }
     },
-    "conformal_q90_rel": 0.4514,
-    "conformal_coverage_pct": 90.7
+    "random_forest": {
+      "metrics": {
+        "n": 8231,
+        "MdAPE": 14.25,
+        "MAPE": 22.27,
+        "P10": 37.97,
+        "P20": 63.02
+      },
+      "conformal_q90_rel": 0.4435,
+      "conformal_coverage_pct": 90.26
+    },
+    "extra_trees": {
+      "metrics": {
+        "n": 8231,
+        "MdAPE": 14.28,
+        "MAPE": 22.19,
+        "P10": 38.27,
+        "P20": 62.69
+      },
+      "conformal_q90_rel": 0.4386,
+      "conformal_coverage_pct": 90.06
+    },
+    "lightgbm": {
+      "metrics": {
+        "n": 8231,
+        "MdAPE": 15.54,
+        "MAPE": 23.21,
+        "P10": 35.14,
+        "P20": 59.71
+      },
+      "conformal_q90_rel": 0.4485,
+      "conformal_coverage_pct": 90.23
+    },
+    "xgboost": {
+      "metrics": {
+        "n": 8231,
+        "MdAPE": 15.14,
+        "MAPE": 23.02,
+        "P10": 35.86,
+        "P20": 60.07
+      },
+      "conformal_q90_rel": 0.4413,
+      "conformal_coverage_pct": 89.81
+    },
+    "catboost": {
+      "metrics": {
+        "n": 8231,
+        "MdAPE": 15.68,
+        "MAPE": 23.67,
+        "P10": 34.35,
+        "P20": 59.08
+      },
+      "conformal_q90_rel": 0.4546,
+      "conformal_coverage_pct": 90.04
+    },
+    "ridge_stack": {
+      "metrics": {
+        "n": 8231,
+        "MdAPE": 14.67,
+        "MAPE": 22.75,
+        "P10": 36.9,
+        "P20": 62.2
+      },
+      "members": [
+        "lightgbm",
+        "xgboost",
+        "catboost",
+        "random_forest"
+      ],
+      "weights": [
+        0.0,
+        0.2644,
+        0.0,
+        0.7305
+      ],
+      "conformal_q90_rel": 0.4318,
+      "conformal_coverage_pct": 90.37
+    },
+    "simple_blend": {
+      "metrics": {
+        "n": 8231,
+        "MdAPE": 14.81,
+        "MAPE": 22.62,
+        "P10": 36.74,
+        "P20": 61.28
+      },
+      "members": [
+        "lightgbm",
+        "xgboost",
+        "catboost",
+        "random_forest"
+      ],
+      "conformal_q90_rel": 0.4365,
+      "conformal_coverage_pct": 90.13
+    }
   },
   "locality_grouped_holdout": {
-    "model": {
-      "n": 5587,
-      "MdAPE": 20.32,
-      "MAPE": 29.66,
-      "P10": 26.88,
-      "P20": 49.28
-    },
     "locality_median_baseline": {
-      "n": 5587,
-      "MdAPE": 24.54,
-      "MAPE": 32.46,
-      "P10": 22.93,
-      "P20": 42.8
+      "metrics": {
+        "n": 8989,
+        "MdAPE": 23.99,
+        "MAPE": 32.07,
+        "P10": 22.74,
+        "P20": 42.66
+      }
     },
-    "conformal_q90_rel": 0.4262,
-    "conformal_coverage_pct": 83.71
-  },
-  "final_conformal_q90_rel": 0.4234,
-  "feature_importance": [
-    {
-      "feature": "sqft",
-      "importance": 3438
+    "random_forest": {
+      "metrics": {
+        "n": 8989,
+        "MdAPE": 22.21,
+        "MAPE": 30.49,
+        "P10": 24.31,
+        "P20": 45.64
+      },
+      "conformal_q90_rel": 0.4338,
+      "conformal_coverage_pct": 80.18
     },
-    {
-      "feature": "lat",
-      "importance": 2054
+    "extra_trees": {
+      "metrics": {
+        "n": 8989,
+        "MdAPE": 21.94,
+        "MAPE": 30.43,
+        "P10": 24.73,
+        "P20": 46.41
+      },
+      "conformal_q90_rel": 0.4211,
+      "conformal_coverage_pct": 78.9
     },
-    {
-      "feature": "lon",
-      "importance": 2032
+    "lightgbm": {
+      "metrics": {
+        "n": 8989,
+        "MdAPE": 22.47,
+        "MAPE": 30.79,
+        "P10": 24.11,
+        "P20": 45.61
+      },
+      "conformal_q90_rel": 0.4292,
+      "conformal_coverage_pct": 79.7
     },
-    {
-      "feature": "locality",
-      "importance": 1446
+    "xgboost": {
+      "metrics": {
+        "n": 8989,
+        "MdAPE": 21.93,
+        "MAPE": 30.4,
+        "P10": 23.95,
+        "P20": 46.42
+      },
+      "conformal_q90_rel": 0.4297,
+      "conformal_coverage_pct": 79.96
     },
-    {
-      "feature": "bhk",
-      "importance": 1371
+    "catboost": {
+      "metrics": {
+        "n": 8989,
+        "MdAPE": 22.3,
+        "MAPE": 30.95,
+        "P10": 23.84,
+        "P20": 45.64
+      },
+      "conformal_q90_rel": 0.4384,
+      "conformal_coverage_pct": 79.6
     },
-    {
-      "feature": "city",
-      "importance": 746
+    "ridge_stack": {
+      "metrics": {
+        "n": 8989,
+        "MdAPE": 23.69,
+        "MAPE": 33.14,
+        "P10": 23.01,
+        "P20": 43.1
+      },
+      "members": [
+        "lightgbm",
+        "xgboost",
+        "catboost",
+        "random_forest"
+      ],
+      "weights": [
+        0.5882,
+        0.0607,
+        0.1435,
+        0.1846
+      ],
+      "conformal_q90_rel": 0.4184,
+      "conformal_coverage_pct": 78.48
     },
-    {
-      "feature": "rera",
-      "importance": 325
-    },
-    {
-      "feature": "posted_by",
-      "importance": 302
-    },
-    {
-      "feature": "ready_to_move",
-      "importance": 155
-    },
-    {
-      "feature": "resale",
-      "importance": 106
-    },
-    {
-      "feature": "under_construction",
-      "importance": 25
-    },
-    {
-      "feature": "bhk_or_rk",
-      "importance": 0
+    "simple_blend": {
+      "metrics": {
+        "n": 8989,
+        "MdAPE": 22.0,
+        "MAPE": 30.42,
+        "P10": 24.47,
+        "P20": 46.29
+      },
+      "members": [
+        "lightgbm",
+        "xgboost",
+        "catboost",
+        "random_forest"
+      ],
+      "conformal_q90_rel": 0.423,
+      "conformal_coverage_pct": 79.39
     }
-  ],
-  "feature_cols": [
-    "city",
-    "locality",
-    "sqft",
-    "bhk",
-    "rera",
-    "ready_to_move",
-    "resale",
-    "under_construction",
-    "posted_by",
-    "bhk_or_rk",
-    "lat",
-    "lon"
+  },
+  "hpi_factors_sample": [
+    {
+      "city": "Bangalore",
+      "mapped_city": "Bangalore",
+      "old_index_source": "Bangalore",
+      "target_index_source": "Bangalore",
+      "listing_index_old_base": 308.76,
+      "overlap_old_base_mean": 325.69,
+      "target_index_q2_fy27": 133.59,
+      "factor": 1.4091503789350954,
+      "hpi_fallback_flagged": false
+    },
+    {
+      "city": "Mysore",
+      "mapped_city": "Mysore",
+      "old_index_source": "All India",
+      "target_index_source": "All India",
+      "listing_index_old_base": 281.43,
+      "overlap_old_base_mean": 300.1475,
+      "target_index_q2_fy27": 120.5,
+      "factor": 1.2851427974984901,
+      "hpi_fallback_flagged": true
+    },
+    {
+      "city": "Ghaziabad",
+      "mapped_city": "Ghaziabad",
+      "old_index_source": "All India",
+      "target_index_source": "Ghaziabad",
+      "listing_index_old_base": 281.43,
+      "overlap_old_base_mean": 300.1475,
+      "target_index_q2_fy27": 123.62,
+      "factor": 1.3184178641225175,
+      "hpi_fallback_flagged": true
+    },
+    {
+      "city": "Kolkata",
+      "mapped_city": "Kolkata",
+      "old_index_source": "Kolkata",
+      "target_index_source": "Kolkata",
+      "listing_index_old_base": 270.92,
+      "overlap_old_base_mean": 307.715,
+      "target_index_q2_fy27": 107.09,
+      "factor": 1.2163442842905656,
+      "hpi_fallback_flagged": false
+    },
+    {
+      "city": "Kochi",
+      "mapped_city": "Kochi",
+      "old_index_source": "Kochi",
+      "target_index_source": "Kochi",
+      "listing_index_old_base": 271.52,
+      "overlap_old_base_mean": 330.5825,
+      "target_index_q2_fy27": 120.72,
+      "factor": 1.4697966779611078,
+      "hpi_fallback_flagged": false
+    },
+    {
+      "city": "Jaipur",
+      "mapped_city": "Jaipur",
+      "old_index_source": "Jaipur",
+      "target_index_source": "Jaipur",
+      "listing_index_old_base": 172.62,
+      "overlap_old_base_mean": 173.0425,
+      "target_index_q2_fy27": 152.92,
+      "factor": 1.5329428281774995,
+      "hpi_fallback_flagged": false
+    },
+    {
+      "city": "Mohali",
+      "mapped_city": "Mohali",
+      "old_index_source": "All India",
+      "target_index_source": "All India",
+      "listing_index_old_base": 281.43,
+      "overlap_old_base_mean": 300.1475,
+      "target_index_q2_fy27": 120.5,
+      "factor": 1.2851427974984901,
+      "hpi_fallback_flagged": true
+    },
+    {
+      "city": "Chennai",
+      "mapped_city": "Chennai",
+      "old_index_source": "Chennai",
+      "target_index_source": "Chennai",
+      "listing_index_old_base": 275.21,
+      "overlap_old_base_mean": 277.36,
+      "target_index_q2_fy27": 172.85,
+      "factor": 1.7420034155735622,
+      "hpi_fallback_flagged": false
+    }
   ]
 }

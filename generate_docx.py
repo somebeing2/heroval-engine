@@ -117,7 +117,7 @@ add_body_p(
 add_body_p(
     "HeroVal-AI is a next-generation, multi-modal Automated Valuation Model (AVM) and collateral underwriting engine engineered specifically for India. "
     "By fusing state IGRS registered deeds, municipal circle rates, Sentinel-2 multi-spectral satellite imagery, OpenStreetMap road networks, and macro-economic trends via a hierarchical spatial LightGBM model, "
-    "This is a decision-support prototype trained on 28,220 cleaned real listing rows (House Price Prediction Challenge, GPL-2). Listing prices are not registered deed prices. On a random holdout the locality-median baseline MdAPE is 14.50% and the LightGBM cross-check is 15.73%. It does not replace an empanelled valuer."
+    "This is a decision-support prototype on real listing data from about 2018-2020, adjusted with the RBI House Price Index to Q2 FY2026-27. Listing prices are not registered deed prices. Loadings are a lender policy schedule. On a locality-grouped holdout the Extra Trees cross-check MdAPE is 21.94%. It does not replace an empanelled valuer."
 )
 
 # Key Performance Highlights Table

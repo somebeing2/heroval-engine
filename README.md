@@ -5,7 +5,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg)](https://fastapi.tiangolo.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**Status:** Decision-support prototype trained and checked on real listing prices. Listing prices are not registered deed prices. It does not replace an empanelled valuer.
+**Status:** Decision-support prototype on real listing data from about 2018–2020, index-adjusted with the RBI House Price Index to Q2 FY2026-27. Listing prices are not registered deed prices. Loadings are a lender policy schedule. The model is a cross-check. It does not replace an empanelled valuer.
 
 > **Hackathon submission for the Hero Housing Fintech Challenge (Problem Statement 1: AI-Powered Digital Property Valuation Engine for India)**
 
@@ -31,7 +31,7 @@ The reported Fair Market Value is a **loaded Market Rate valuation**:
 
 `Loaded Market Value = Market Rate × area × (1 + sum of property loadings)`
 
-Each loading rupee amount is `loading % × Market Rate × area`. On the current listing file, within-city associations for RERA, construction status and resale are near zero after locality is known, so the applied loading is 0%. The Market Rate is the locality median listing price per sq.ft when that locality has at least 10 cleaned listings; otherwise the city median is used and flagged.
+Each loading rupee amount is `loading % × Market Rate × area`. The percentages are a lender policy schedule, to be calibrated with Hero Housing valuation data. They are not estimated from the listing files and are not an official circular. The Market Rate is the locality median of HPI-adjusted listing prices per sq.ft when that locality has at least 10 cleaned listings; otherwise the city median is used and flagged.
 
 The reported Fair Market Value and the lending / collateral value are both the Loaded Market Value. They are never raised to the Circular Value.
 

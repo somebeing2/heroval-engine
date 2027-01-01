@@ -73,11 +73,17 @@ def health():
         "status": "healthy",
         "service": "HeroVal-AI Digital Property Valuation Engine",
         "target_organization": "Hero Housing Finance Limited (HFC)",
-        "model_architecture": "LightGBM cross-check plus locality median Market Rate from real listings",
-        "accuracy_mdape": f"{conformal_meta['benchmark_summary']['random_holdout']['model']['MdAPE']}% MdAPE on a random holdout of real listing prices",
-        "p10_accuracy": f"{conformal_meta['benchmark_summary']['random_holdout']['model']['P10']}% within 10% on that holdout",
-        "conformal_confidence_guarantee": "90% band calibrated on listing prices; coverage is measured, not a deed-price guarantee",
-        "data_status": "real listing prices, not registered deeds"
+        "model_architecture": "Extra Trees cross-check plus HPI-adjusted locality median Market Rate",
+        "accuracy_mdape": (
+            f"{conformal_meta['benchmark_summary']['locality_grouped_holdout']['extra_trees']['metrics']['MdAPE']}% "
+            "MdAPE on a locality-grouped holdout of HPI-adjusted listing prices"
+        ),
+        "p10_accuracy": (
+            f"{conformal_meta['benchmark_summary']['random_holdout']['extra_trees']['metrics']['P10']}% "
+            "within 10% on the random listing holdout"
+        ),
+        "conformal_confidence_guarantee": "90% band calibrated on adjusted listing prices; not a deed-price guarantee",
+        "data_status": "listing prices adjusted with RBI HPI to Q2 FY2026-27; not registered deeds"
     }
 
 @app.get("/api/v1/presets")
