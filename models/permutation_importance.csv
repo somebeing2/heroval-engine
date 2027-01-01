@@ -1,0 +1,13 @@
+feature,mean_mdape_increase,std,stable_help
+sqft,23.168,1.836,True
+knn_rate,20.128,1.34,True
+bhk,4.239,0.543,True
+city_tier,1.058,0.362,True
+lon,0.956,0.398,True
+lat,0.724,0.422,True
+knn_distance_km,0.302,0.086,True
+ready_to_move,0.089,0.173,False
+rera,0.067,0.044,True
+knn_count,0.045,0.182,False
+resale,0.037,0.072,False
+under_construction,0.0,0.0,False

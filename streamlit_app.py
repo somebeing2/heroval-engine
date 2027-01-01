@@ -30,15 +30,16 @@ st.caption(
     "This tool does not replace an empanelled valuer."
 )
 
-random_model = metrics["random_holdout"]["extra_trees"]["metrics"]
-random_base = metrics["random_holdout"]["locality_median_baseline"]["metrics"]
-grouped_model = metrics["locality_grouped_holdout"]["extra_trees"]["metrics"]
+import json
+final = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "grouped_final.json")))
 st.info(
     f"Combined cleaned listings after the HPI adjustment: {metrics['combined_rows_after_adjusted_filter']:,}. "
     f"Prices are index-adjusted with the RBI House Price Index to Q2 FY2026-27. "
-    f"Random holdout Extra Trees MdAPE {random_model['MdAPE']}% vs locality-median baseline {random_base['MdAPE']}%. "
-    f"Locality-grouped holdout Extra Trees MdAPE {grouped_model['MdAPE']}%. "
-    "The reported collateral value is the loaded Market Rate. The model is a cross-check."
+    f"On the untouched locality-grouped test, the random-forest cross-check MdAPE is "
+    f"{final['final_test']['random_forest']['MdAPE']}% and the locality/city median baseline is "
+    f"{final['final_test']['baseline_city_fallback']['MdAPE']}%. "
+    "The reported collateral value stays the loaded Market Rate. The model is a cross-check. "
+    f"The nominal 90% band covered {final['intervals']['coverage_pct']}% of that grouped test."
 )
 
 PRESETS = {
@@ -134,7 +135,7 @@ if result["market_far_above_circular"]:
     st.warning("Loaded Market Value is more than 1.5× the supplied Circular Value. Review before sanction.")
 
 st.write(
-    f"Extra Trees cross-check: ₹{result['model_pred_lakhs']:.2f} L "
+    f"Random forest cross-check: ₹{result['model_pred_lakhs']:.2f} L "
     f"(90% listing band ₹{result['conf_lower_lakhs']:.2f}–{result['conf_upper_lakhs']:.2f} L)."
 )
 for flag in result["risk_flags"] + result["review_flags"]:

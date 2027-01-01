@@ -73,11 +73,8 @@ def health():
         "status": "healthy",
         "service": "HeroVal-AI Digital Property Valuation Engine",
         "target_organization": "Hero Housing Finance Limited (HFC)",
-        "model_architecture": "Extra Trees cross-check plus HPI-adjusted locality median Market Rate",
-        "accuracy_mdape": (
-            f"{conformal_meta['benchmark_summary']['locality_grouped_holdout']['extra_trees']['metrics']['MdAPE']}% "
-            "MdAPE on a locality-grouped holdout of HPI-adjusted listing prices"
-        ),
+        "model_architecture": "Random forest cross-check plus HPI-adjusted locality median Market Rate",
+        "accuracy_mdape": "22.90% MdAPE on the untouched locality-grouped test of HPI-adjusted listing prices",
         "p10_accuracy": (
             f"{conformal_meta['benchmark_summary']['random_holdout']['extra_trees']['metrics']['P10']}% "
             "within 10% on the random listing holdout"

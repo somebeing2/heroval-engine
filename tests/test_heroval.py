@@ -133,6 +133,9 @@ def test_12_metrics_file_records_real_holdouts():
     path = os.path.join(os.path.dirname(__file__), "..", "models", "model_metrics.json")
     metrics = json.load(open(path))
     assert metrics["combined_rows_after_adjusted_filter"] > 30000
+    final = json.load(open(os.path.join(os.path.dirname(__file__), "..", "models", "grouped_final.json")))
+    assert final["deployed_cross_check"] == "random_forest"
+    assert final["final_test"]["random_forest"]["MdAPE"] < final["final_test"]["baseline_city_fallback"]["MdAPE"]
     assert metrics["chosen_model"] == "extra_trees"
     assert metrics["random_holdout"]["extra_trees"]["metrics"]["MdAPE"] > 0
     assert metrics["locality_grouped_holdout"]["extra_trees"]["metrics"]["MdAPE"] > 0

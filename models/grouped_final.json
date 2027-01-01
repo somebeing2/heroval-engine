@@ -1,0 +1,226 @@
+{
+  "selected_families_before_permutation": "base+location+knn",
+  "final_features": [
+    "sqft",
+    "knn_rate",
+    "bhk",
+    "city_tier",
+    "lon",
+    "lat",
+    "knn_distance_km",
+    "rera"
+  ],
+  "permutation": [
+    {
+      "feature": "sqft",
+      "mean_mdape_increase": 23.168,
+      "std": 1.836,
+      "stable_help": true
+    },
+    {
+      "feature": "knn_rate",
+      "mean_mdape_increase": 20.128,
+      "std": 1.34,
+      "stable_help": true
+    },
+    {
+      "feature": "bhk",
+      "mean_mdape_increase": 4.239,
+      "std": 0.543,
+      "stable_help": true
+    },
+    {
+      "feature": "city_tier",
+      "mean_mdape_increase": 1.058,
+      "std": 0.362,
+      "stable_help": true
+    },
+    {
+      "feature": "lon",
+      "mean_mdape_increase": 0.956,
+      "std": 0.398,
+      "stable_help": true
+    },
+    {
+      "feature": "lat",
+      "mean_mdape_increase": 0.724,
+      "std": 0.422,
+      "stable_help": true
+    },
+    {
+      "feature": "knn_distance_km",
+      "mean_mdape_increase": 0.302,
+      "std": 0.086,
+      "stable_help": true
+    },
+    {
+      "feature": "ready_to_move",
+      "mean_mdape_increase": 0.089,
+      "std": 0.173,
+      "stable_help": false
+    },
+    {
+      "feature": "rera",
+      "mean_mdape_increase": 0.067,
+      "std": 0.044,
+      "stable_help": true
+    },
+    {
+      "feature": "knn_count",
+      "mean_mdape_increase": 0.045,
+      "std": 0.182,
+      "stable_help": false
+    },
+    {
+      "feature": "resale",
+      "mean_mdape_increase": 0.037,
+      "std": 0.072,
+      "stable_help": false
+    },
+    {
+      "feature": "under_construction",
+      "mean_mdape_increase": 0.0,
+      "std": 0.0,
+      "stable_help": false
+    }
+  ],
+  "full_selected_cv": {
+    "cv_mdape_mean": 22.058,
+    "cv_mdape_std": 0.537,
+    "train_mdape_mean": 17.365,
+    "train_val_gap": 4.692,
+    "fold_scores": [
+      21.308,
+      22.058,
+      22.333,
+      22.533
+    ]
+  },
+  "after_permutation_cv": {
+    "cv_mdape_mean": 21.875,
+    "cv_mdape_std": 0.498,
+    "train_mdape_mean": 17.422,
+    "train_val_gap": 4.452,
+    "fold_scores": [
+      21.379,
+      21.536,
+      22.156,
+      22.428
+    ]
+  },
+  "tuned": {
+    "random_forest": {
+      "best_cv_mdape": 21.01,
+      "params": {
+        "n_estimators": 216,
+        "min_samples_leaf": 3,
+        "max_features": 0.49359671220172163
+      }
+    },
+    "extra_trees": {
+      "best_cv_mdape": 21.46,
+      "params": {
+        "n_estimators": 189,
+        "min_samples_leaf": 5,
+        "max_features": 0.7671117368334277
+      }
+    },
+    "lightgbm": {
+      "best_cv_mdape": 21.84,
+      "params": {
+        "n_estimators": 303,
+        "learning_rate": 0.04255444745868377,
+        "num_leaves": 30,
+        "min_child_samples": 21
+      }
+    },
+    "xgboost": {
+      "best_cv_mdape": 21.77,
+      "params": {
+        "n_estimators": 298,
+        "learning_rate": 0.034180537144799794,
+        "max_depth": 6,
+        "min_child_weight": 2.193668865811041
+      }
+    },
+    "catboost": {
+      "best_cv_mdape": 21.85,
+      "params": {
+        "iterations": 244,
+        "learning_rate": 0.11556428757689245,
+        "depth": 7
+      }
+    }
+  },
+  "best_single": "random_forest",
+  "stack_oof_mdape": 20.9,
+  "blend_oof_mdape": 21.079,
+  "stack_weights": {
+    "random_forest": 0.2205,
+    "extra_trees": 0.5172,
+    "lightgbm": 0.0565,
+    "xgboost": 0.0972,
+    "catboost": 0.1557
+  },
+  "adopt_stack": false,
+  "deployed_cross_check": "random_forest",
+  "final_test": {
+    "baseline_city_fallback": {
+      "MdAPE": 25.84,
+      "MAPE": 34.87,
+      "P10": 21.51,
+      "P20": 39.91
+    },
+    "random_forest": {
+      "MdAPE": 22.9,
+      "MAPE": 36.52,
+      "P10": 25.2,
+      "P20": 45.3
+    },
+    "extra_trees": {
+      "MdAPE": 23.36,
+      "MAPE": 37.43,
+      "P10": 24.62,
+      "P20": 44.27
+    },
+    "lightgbm": {
+      "MdAPE": 24.0,
+      "MAPE": 38.33,
+      "P10": 23.16,
+      "P20": 43.23
+    },
+    "xgboost": {
+      "MdAPE": 23.34,
+      "MAPE": 36.85,
+      "P10": 23.73,
+      "P20": 44.23
+    },
+    "catboost": {
+      "MdAPE": 23.74,
+      "MAPE": 37.43,
+      "P10": 22.92,
+      "P20": 43.88
+    },
+    "ridge_stack": {
+      "MdAPE": 22.71,
+      "MAPE": 36.49,
+      "P10": 24.92,
+      "P20": 45.12
+    },
+    "simple_blend": {
+      "MdAPE": 22.7,
+      "MAPE": 36.6,
+      "P10": 24.92,
+      "P20": 45.19
+    }
+  },
+  "intervals": {
+    "q90": 0.5023,
+    "coverage_pct": 84.12,
+    "mean_width_lakhs": 138.07,
+    "target_coverage_pct": 90
+  },
+  "test_rows": 8311,
+  "test_localities": 1475,
+  "dev_rows": 32982
+}
