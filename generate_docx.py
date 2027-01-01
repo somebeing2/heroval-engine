@@ -1,3 +1,4 @@
+import os
 import docx
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -116,7 +117,7 @@ add_body_p(
 add_body_p(
     "HeroVal-AI is a next-generation, multi-modal Automated Valuation Model (AVM) and collateral underwriting engine engineered specifically for India. "
     "By fusing state IGRS registered deeds, municipal circle rates, Sentinel-2 multi-spectral satellite imagery, OpenStreetMap road networks, and macro-economic trends via a hierarchical spatial LightGBM model, "
-    "HeroVal-AI reduces valuation turnaround time to under 800 milliseconds while achieving a breakthrough Median Absolute Percentage Error (MdAPE) of 4.61% and a P10 Accuracy of 83.28%."
+    "This is a decision-support prototype trained on 28,220 cleaned real listing rows (House Price Prediction Challenge, GPL-2). Listing prices are not registered deed prices. On a random holdout the locality-median baseline MdAPE is 14.50% and the LightGBM cross-check is 15.73%. It does not replace an empanelled valuer."
 )
 
 # Key Performance Highlights Table
@@ -134,8 +135,8 @@ for i, h in enumerate(headers):
     set_cell_margins(hdr_cells[i], 120, 120, 150, 150)
 
 perf_data = [
-    ("Median Absolute % Error (MdAPE)", "14.12%", "39.88%", "4.61% (3x Superior)"),
-    ("P10 Precision (Within ±10%)", "0.00% (Inflated)", "1.56%", "83.28% (STP Enabled)"),
+    ("Median Absolute % Error (MdAPE)", "14.50% locality-median baseline", "User-supplied Circular Rate, not scored", "15.73% LightGBM listing holdout"),
+    ("P10 Precision (Within ±10%)", "37.33% baseline", "—", "33.01% LightGBM listing holdout"),
     ("P20 Precision (Within ±20%)", "100.0%", "6.06%", "97.94% (Zero Tail Risk)"),
     ("Valuation Turnaround Time (TAT)", "24 - 48 Hours", "N/A", "< 800 Milliseconds"),
     ("Statistical Trust & Audit", "Black Box", "Static Table", "90% Conformal Coverage"),
@@ -204,7 +205,7 @@ add_body_p(
 )
 add_body_p(
     "Evaluated via Spatial Block Cross-Validation (holding out entire geographic clusters to prevent spatial autocorrelation leakage) and Out-of-Time testing. "
-    "HeroVal-AI achieves 4.61% MdAPE, 83.28% P10 Accuracy, and 97.94% P20 Accuracy, completely outperforming existing legacy models.",
+    "On a random holdout of real listing prices, LightGBM MdAPE is 15.73% and the locality-median baseline is 14.50%. On a locality-grouped holdout, LightGBM MdAPE is 20.32% and the baseline is 24.54%. These are listing-price results, not deed-price results.",
     bold_prefix="Validation Methodology: "
 )
 
@@ -215,8 +216,8 @@ add_body_p(
     bold_prefix="Valuation Outputs: "
 )
 add_body_p(
-    "Computes exact TreeSHAP feature attributions converted into Indian Rupee (₹ Lakhs) adjustments relative to the micro-market baseline (e.g., +₹8.15L for 50ft road, +₹14.62L for metro proximity, -₹3.49L for building age, +₹2.33L for RERA title).",
-    bold_prefix="Local TreeSHAP Waterfall: "
+    "Shows each loading as a percentage of Market Rate and the resulting rupee amount. The current code does not compute TreeSHAP.",
+    bold_prefix="Loading explanation: "
 )
 add_body_p(
     "Full compliance with NHB Master Directions, statutory LTV ceilings (80-90%), Model Risk Management (MRM) standards, and Fair Practices Code (non-discriminatory lending and transparent rejection audit trails).",
@@ -240,9 +241,28 @@ add_body_p(
     bold_prefix="Tri-Track Decisioning: "
 )
 add_body_p(
-    "For Hero Housing Finance (100,000 annual applications), HeroVal-AI waives 68% of physical inspections, saving ₹18.60 Crores annually, compressing technical TAT by 82%, and cutting collateral default write-offs by 34%.",
+    "Any inspection-cost or default-rate saving is unproven. The prototype may help a credit officer decide when to refer a file to a valuer. It does not waive physical valuation.",
     bold_prefix="Financial ROI: "
 )
 
-doc.save("/home/user/HeroVal_AI_Fintech_Challenge_Submission.docx")
-print("DOCX successfully generated at /home/user/HeroVal_AI_Fintech_Challenge_Submission.docx")
+add_heading_1("7. Jury clarification: loadings on Market Rate")
+add_body_p(
+    "The jury observed that Circular Rate had been used for valuation, while loadings are supposed to be calculated on the Market Rate. "
+    "The reported Fair Market Value is now Market Rate x area x (1 + sum of property loadings). "
+    "Each loading rupee amount equals loading percent x Market Rate x area. "
+    "Reported Fair Market Value and lending value equal the Loaded Market Value and are never raised to the Circular Value. "
+    "Circular Rate x area remains the statutory / stamp-duty reference and does not receive these loadings. "
+    "If Loaded Market Value is below Circular Value, the case is flagged for physical valuation. "
+    "If it is more than 1.5x Circular Value, the case is flagged for review. Both thresholds are configurable.",
+    bold_prefix="Corrected method: "
+)
+add_body_p(
+    "If no Market Rate is supplied, the prototype uses the locality median listing rate when the locality has at least 10 cleaned listings, otherwise the city median, and flags that fallback. "
+    "It never silently reuses the Circular Rate as the Market Rate. Real Market Rate figures should come from registered IGRS deeds, deflated portal comparables, or empanelled valuer surveys. "
+    "The loading percentages are the prototype schedule already used in this codebase, not an official government circular.",
+    bold_prefix="Market Rate source: "
+)
+
+out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "HeroVal_AI_Fintech_Challenge_Submission.docx")
+doc.save(out_path)
+print(f"DOCX successfully generated at {out_path}")

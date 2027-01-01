@@ -1,0 +1,110 @@
+{
+  "data_status": "real_listing_prices",
+  "price_type": "listing_or_asking_price_not_registered_deed",
+  "raw_rows": 29451,
+  "cleaned_rows": 28220,
+  "cities": 252,
+  "localities": 6609,
+  "min_locality_n_for_market_rate": 10,
+  "random_holdout": {
+    "model": {
+      "n": 5644,
+      "MdAPE": 15.73,
+      "MAPE": 24.08,
+      "P10": 33.01,
+      "P20": 59.3
+    },
+    "locality_median_baseline": {
+      "n": 5644,
+      "MdAPE": 14.5,
+      "MAPE": 21.22,
+      "P10": 37.33,
+      "P20": 63.18
+    },
+    "conformal_q90_rel": 0.4514,
+    "conformal_coverage_pct": 90.7
+  },
+  "locality_grouped_holdout": {
+    "model": {
+      "n": 5587,
+      "MdAPE": 20.32,
+      "MAPE": 29.66,
+      "P10": 26.88,
+      "P20": 49.28
+    },
+    "locality_median_baseline": {
+      "n": 5587,
+      "MdAPE": 24.54,
+      "MAPE": 32.46,
+      "P10": 22.93,
+      "P20": 42.8
+    },
+    "conformal_q90_rel": 0.4262,
+    "conformal_coverage_pct": 83.71
+  },
+  "final_conformal_q90_rel": 0.4234,
+  "feature_importance": [
+    {
+      "feature": "sqft",
+      "importance": 3438
+    },
+    {
+      "feature": "lat",
+      "importance": 2054
+    },
+    {
+      "feature": "lon",
+      "importance": 2032
+    },
+    {
+      "feature": "locality",
+      "importance": 1446
+    },
+    {
+      "feature": "bhk",
+      "importance": 1371
+    },
+    {
+      "feature": "city",
+      "importance": 746
+    },
+    {
+      "feature": "rera",
+      "importance": 325
+    },
+    {
+      "feature": "posted_by",
+      "importance": 302
+    },
+    {
+      "feature": "ready_to_move",
+      "importance": 155
+    },
+    {
+      "feature": "resale",
+      "importance": 106
+    },
+    {
+      "feature": "under_construction",
+      "importance": 25
+    },
+    {
+      "feature": "bhk_or_rk",
+      "importance": 0
+    }
+  ],
+  "feature_cols": [
+    "city",
+    "locality",
+    "sqft",
+    "bhk",
+    "rera",
+    "ready_to_move",
+    "resale",
+    "under_construction",
+    "posted_by",
+    "bhk_or_rk",
+    "lat",
+    "lon"
+  ]
+}

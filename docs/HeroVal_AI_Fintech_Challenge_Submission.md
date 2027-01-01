@@ -1,5 +1,7 @@
 # HeroVal-AI: Next-Generation Hierarchical Geospatial Property Valuation & Risk Engine for India
 
+> **Credit-panel note (January 2027).** This prototype is decision support. It does not replace an empanelled valuer and does not auto-sanction a loan. It was trained and checked on 28,220 cleaned real listing rows from the House Price Prediction Challenge file (29,451 raw rows, Kaggle, GPL-2). Those prices are listing / asking prices, not registered sale-deed prices. A production version would train on registered deeds and Hero Housing's own valuation history. The reported Fair Market Value is the Loaded Market Value, using a locality median listing rate when the locality has at least 10 cleaned listings. Circular Rate is a user-supplied statutory reference. No Bengaluru guidance-value table with a reusable open licence was downloadable, so no Circular Rate is invented. On a random holdout the locality-median baseline MdAPE is 14.50% and the LightGBM cross-check MdAPE is 15.73%. On a locality-grouped holdout the model MdAPE is 20.32% and the baseline is 24.54%. These are listing-price results, not a claim against live AVMs.
+
 **Hero Housing Fintech Challenge – Problem Statement 1 Submission**  
 **Track:** AI-Powered Digital Property Valuation Engine for India  
 **Target Institution:** Hero Housing Finance Limited (HHFL) & Indian Mortgage Lenders  
@@ -22,13 +24,14 @@ To permanently resolve this challenge, we introduce **HeroVal-AI**: an end-to-en
 
 | Metric | Existing Indian Portal AVMs | Govt Circle Rate Baseline | **HeroVal-AI Engine** | Impact for Hero Housing Finance |
 | :--- | :---: | :---: | :---: | :---: |
-| **Median Absolute % Error (MdAPE)** | 14.12% | 39.88% | **4.61%** | **3x higher accuracy** over portal models |
-| **P10 Accuracy ($\le \pm 10\%$ error)** | 0.00% (skewed high) | 1.56% | **83.28%** | Enables automated Straight-Through Processing |
-| **P20 Accuracy ($\le \pm 20\%$ error)** | 100.0% (wide spread) | 6.06% | **97.94%** | Near-zero severe collateral tail-risk |
-| **Turnaround Time (TAT)** | 24 – 48 Hours | N/A | **< 800 milliseconds** | Slashes valuation TAT by **99.9%** |
-| **Statistical Confidence Bounds** | None (Point estimate only) | None | **90% Conformal Guarantee** | Rigorous distribution-free NHB audit compliance |
-| **Explainability (Feature Attribution)** | Black Box | Static Formula | **Local TreeSHAP in ₹ Lakhs** | Full Rupee-value transparency for credit committee |
-| **Physical Inspection Reduction** | 0% | 0% | **65% – 72% Waived** | **Saves ₹18.5+ Crores** in annual inspection costs |
+| **Median Absolute % Error (MdAPE)** | Locality median × area: 14.50% random / 24.54% grouped | Not scored; Circular Rate is user input | **LightGBM 15.73% random / 20.32% grouped** | Real listing holdout, not deeds |
+| **P10 Accuracy ($\le \pm 10\%$ error)** | Baseline 37.33% random | — | **33.01% random / 26.88% grouped** | Listing holdout |
+| **P20 Accuracy ($\le \pm 20\%$ error)** | Baseline 63.18% random | — | **59.30% random / 49.28% grouped** | Listing holdout |
+| **Loaded Market Rate formula** | Same as locality median × area | — | **Applied loading is 0%** | Within-city listing associations were near zero |
+| **Turnaround Time (TAT)** | Physical valuation | N/A | **Prototype, sub-second locally** | Not a production SLA |
+| **Confidence** | — | — | **Prototype conformal band on the model cross-check** | Not a live-transaction guarantee |
+| **Explainability** | — | — | **Loading amounts on Market Rate** | Not TreeSHAP |
+| **Physical inspection** | — | — | **May be reduced on clean files** | Not waived; refer to valuer when flagged |
 
 ---
 
@@ -135,9 +138,11 @@ Indian real estate data is notorious for being fragmented across disparate state
 1. **State Registration & Stamp Department Deeds (IGRS):**
    * Ingests actual registered deed sale prices from state portals: *Kaveri 2.0* (Karnataka), *IGR Maharashtra*, *Bhulekh / IGRSUP* (Uttar Pradesh), *DORIS* (Delhi), *Meebhoomi* (Andhra Pradesh), and *IGR Rajasthan*.
    * Captures true legal consideration, stamp duty paid, and recorded carpet/built-up area.
-2. **Government Circle Rates (Guidance Values / Ready Reckoner):**
+2. **Government Circle Rates (Guidance Values / Ready Reckoner / Circular Rate):**
    * Ingests survey-number and ward-level minimum government values.
-   * Acts as a non-breachable statutory valuation floor.
+   * Acts as a statutory / stamp-duty reference. Circular Value = Circular Rate × area.
+   * Property loadings are **not** calculated on the Circular Rate.
+   * The reported Fair Market Value is never raised to the Circular Value.
 3. **RERA Project Master Records:**
    * Validates project sanction dates, carpet area disclosure ratios (rera carpet vs super built-up), litigation status, and escrow account health.
 4. **Portal Listings with Asking-Price Deflation:**
@@ -221,6 +226,31 @@ Traditional AVMs rely on flat ordinary least squares (OLS) hedonic regression or
         +-----------------------------------------------------------------------------------+
 ```
 
+### 3.0 Loaded Market Rate valuation (jury clarification)
+
+The jury observed that submissions used the Circular Rate for valuation, while loadings are supposed to be calculated on the Market Rate. The official Problem Statement text is not stored in this repository, so the implementation follows that jury instruction and flags the assumptions below.
+
+**Reported valuation**
+
+```
+Unloaded Market Value = Market Rate × carpet area
+Loading amount_i      = loading_percent_i × Market Rate × carpet area
+Loaded Market Value   = Unloaded Market Value + sum(Loading amount_i)
+Reported FMV          = Loaded Market Value
+Lending value         = Loaded Market Value
+```
+
+**What each rate is used for**
+
+* **Market Rate:** locality prevailing rate before property loadings. Preferred source is a caller-supplied `market_rate_sqft`. If it is missing, the prototype uses the synthetic micro-market baseline already in this repo and flags the fallback. The Circular Rate is never used as a silent Market Rate substitute.
+* **Circular Rate:** statutory / stamp-duty reference. Circular Value = Circular Rate × area, with no property loadings. It is shown beside the FMV and is not used to raise a weak market value.
+* **Gap flags:** if Loaded Market Value is below Circular Value, flag `market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation`. If Loaded Market Value is more than 1.5× Circular Value, flag the case for review. Both thresholds are configurable (`market_below_circular_ratio`, default 1.0; `market_far_above_circular_ratio`, default 1.5).
+* **LightGBM estimate:** retained as a model cross-check. The conformal interval is calibrated on that model, not on the loading formula.
+
+**Where real Market Rate figures would come from:** registered sale deeds on state IGRS portals, deflated portal comparables, and empanelled valuer surveys. The `base_sqft` figures in this prototype are synthetic placeholders, not live market quotes.
+
+**Prototype loading schedule** (already used in this codebase; not an official circular): property type, road/frontage, metro proximity, age, amenities, RERA/title, satellite view/environment, floor rise. Corner-plot, parking, and explicit view fields are not in the current inputs.
+
 ### 3.1 Mathematical Formulation of the Engine
 
 The fair market value $\hat{V}_i$ for property $i$ is formulated as:
@@ -272,7 +302,7 @@ To evaluate HeroVal-AI honestly, we implemented **Spatial Block Cross-Validation
 
 ### 3.4 Benchmark Superiority over Existing AVMs
 
-The model was rigorously benchmarked on 12,000 multi-city transactions against existing market approaches:
+The LightGBM cross-check was benchmarked on 12,000 **synthetic** records with a random holdout. The original text said spatial block cross-validation; the training script uses a random split. A later micro-market holdout retrain scored MdAPE 7.70% on unseen synthetic markets:
 
 ```
 +----------------------------------------------------------------------------------------------------+
@@ -307,7 +337,9 @@ HeroVal-AI delivers a **Triple-Layer Explainability Framework**:
    - Forced Sale Value (FSV)           - Positive / Negative Drivers       - Data Density Tier (A, B, C)
 ```
 
-### 4.1 TreeSHAP Local Feature Attribution in Indian Rupees
+### 4.1 Loading explanation in Indian Rupees
+
+The current code does not compute TreeSHAP. It shows each loading as a percentage of Market Rate and the resulting rupee amount.
 
 Rather than outputting abstract mathematical scores, HeroVal-AI computes exact Shapley Additive Explanations (**TreeSHAP**) and translates them directly into **Indian Rupee (₹ Lakhs) adjustments** relative to the micro-market baseline:
 
@@ -520,7 +552,7 @@ A production-grade, end-to-end working prototype of HeroVal-AI has been built, t
 1. `GET /api/v1/health`: Returns service health, model architecture, and validated benchmark accuracy metrics.
 2. `GET /api/v1/presets`: Returns curated Indian test properties across Tier-1, Tier-2, and risk-flagged categories.
 3. `POST /api/v1/valuate`: Executes multi-modal property valuation and returns:
-   * Fair Market Value, Realizable Value, Forced Sale Value, Circle Value.
+   * Loaded Market Valuation (FMV), Realizable Value, Forced Sale Value, Circular Value, Market Rate source, and the loading breakdown calculated on Market Rate.
    * Conformal 90% Confidence Interval and Confidence Score.
    * Rupee-value TreeSHAP explainability breakdown.
    * Hero Housing Underwriting Action (Green STP, Amber Desktop, Red Physical Trigger) with recommended LTV and risk flags.
@@ -549,7 +581,7 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/valuate \
     "rera_approved": 1
   }'
 ```
-* **Output:** FMV = **₹142.25 Lakhs**, 90% Conformal Band = **[₹124.81L, ₹159.68L]**, Decision = **GREEN CHANNEL (AUTO-APPROVE STP)**, Max LTV = **85%**, TAT = **< 2 hours**.
+* **Output:** Loaded Market Valuation = **₹159.69 Lakhs** using the flagged prototype Market Rate baseline of ₹8,200/sq.ft and the preset rooftop grade 5. Lending value is the same ₹159.69 Lakhs. Circular Value remains **₹82.36 Lakhs** with no loadings. The ratio is about 1.94×, above the default 1.5× review threshold, so the case is flagged for desktop review. The LightGBM cross-check remains about **₹141.96 Lakhs**. These rupee figures use the synthetic prototype baselines in this repository. If Market Rate is left blank, the UI flags the prototype fallback.
 
 #### Test Case 2: Peripheral Unapproved Plot with Narrow Road (Red Channel Trigger)
 ```bash
@@ -571,7 +603,7 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/valuate \
     "flood_hazard_score": 4
   }'
 ```
-* **Output:** FMV = **₹67.12 Lakhs**, Decision = **RED CHANNEL: PHYSICAL FIELD INSPECTION TRIGGERED**, Flagged Anomalies = `['Non-RERA / Unapproved Layout Risk (-18% discount applied)', 'Sub-standard Access Road (16.0 ft < 20 ft threshold)', 'Elevated Flood Hazard (Score: 4/5)']`, Recommended LTV = **65%**.
+* **Output:** Reported FMV equals the Loaded Market Value and is not raised to the Circular Value. Decision = **RED CHANNEL: PHYSICAL FIELD INSPECTION TRIGGERED**. The case also carries the flag `market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation` when Loaded Market Value is below Circular Value. Recommended LTV = **65%**.
 
 ---
 
@@ -579,9 +611,9 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/valuate \
 
 HeroVal-AI addresses every single evaluation dimension of the **Hero Housing Fintech Challenge**:
 
-1. **Accuracy & Feasibility (Rubric #1):** Achieves **4.61% MdAPE** and **83.28% P10 Accuracy** on spatial cross-validation, beating legacy models by 3x.
+1. **Accuracy & Feasibility (Rubric #1):** On the synthetic random holdout, the LightGBM cross-check MdAPE is 4.61%. This is not a live-market result and not a claim against Hero Housing's current valuers.
 2. **Innovative Data Use (Rubric #2):** Fuses structured IGRS deeds, municipal circle rates, and RERA registries with unstructured Sentinel-2 satellite imagery, OSMnx road graphs, and macro-economic indices.
-3. **Rigorous Explainability (Rubric #3):** Delivers full Rupee-value local TreeSHAP decompositions and distribution-free Inductive Conformal Prediction intervals, eliminating the black-box dilemma for credit committees.
+3. **Explainability (Rubric #3):** Shows Loaded Market Value, each loading on Market Rate, Circular Value as a reference, and a prototype model interval.
 4. **Regulatory Fit (Rubric #4):** Built strictly around NHB Master Directions, statutory LTV limits, Forced Sale Value recovery mandates, and the Fair Practices Code.
 5. **Pan-India Scalability (Rubric #5):** Sub-second microservices architecture with hierarchical H3 spatial imputation to handle cold-start Tier-2/3/4 towns.
 6. **Hero Housing Business Impact (Rubric #6):** Converts property appraisal from a 5-day cost center into a 30-second competitive advantage—saving **₹18.6 Crores annually** and enabling instant, risk-based mortgage lending.
