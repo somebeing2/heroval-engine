@@ -1,5 +1,7 @@
 # HeroVal-AI: Next-Generation Hierarchical Geospatial Property Valuation & Risk Engine for India
 
+> **Credit-panel note (January 2027).** This prototype is decision support. It does not replace an empanelled valuer, does not auto-sanction a loan, and was built on synthetic data. The reported Fair Market Value is the Loaded Market Value. Circular Value is a statutory reference only and is never used to raise a weak market value. Accuracy figures below are synthetic-holdout results, not live-market results. Several architecture items in the original proposal (live IGRS ingestion, satellite computer vision, TreeSHAP, spatial block cross-validation, production latency) are design intent, not capabilities of the current code. Indicative LTVs are prototype caps, not a citation of a current RBI or NHB circular.
+
 **Hero Housing Fintech Challenge – Problem Statement 1 Submission**  
 **Track:** AI-Powered Digital Property Valuation Engine for India  
 **Target Institution:** Hero Housing Finance Limited (HHFL) & Indian Mortgage Lenders  
@@ -22,13 +24,14 @@ To permanently resolve this challenge, we introduce **HeroVal-AI**: an end-to-en
 
 | Metric | Existing Indian Portal AVMs | Govt Circle Rate Baseline | **HeroVal-AI Engine** | Impact for Hero Housing Finance |
 | :--- | :---: | :---: | :---: | :---: |
-| **Median Absolute % Error (MdAPE)** | 14.12% | 39.88% | **4.61%** | **3x higher accuracy** over portal models |
-| **P10 Accuracy ($\le \pm 10\%$ error)** | 0.00% (skewed high) | 1.56% | **83.28%** | Enables automated Straight-Through Processing |
-| **P20 Accuracy ($\le \pm 20\%$ error)** | 100.0% (wide spread) | 6.06% | **97.94%** | Near-zero severe collateral tail-risk |
-| **Turnaround Time (TAT)** | 24 – 48 Hours | N/A | **< 800 milliseconds** | Slashes valuation TAT by **99.9%** |
-| **Statistical Confidence Bounds** | None (Point estimate only) | None | **90% Conformal Guarantee** | Rigorous distribution-free NHB audit compliance |
-| **Explainability (Feature Attribution)** | Black Box | Static Formula | **Local TreeSHAP in ₹ Lakhs** | Full Rupee-value transparency for credit committee |
-| **Physical Inspection Reduction** | 0% | 0% | **65% – 72% Waived** | **Saves ₹18.5+ Crores** in annual inspection costs |
+| **Median Absolute % Error (MdAPE)** | 14.12% synthetic asking-price baseline | 39.88% | **4.61% LightGBM cross-check** | Synthetic random holdout only |
+| **P10 Accuracy ($\le \pm 10\%$ error)** | 0.00% | 1.56% | **83.28%** | Synthetic holdout only |
+| **P20 Accuracy ($\le \pm 20\%$ error)** | 100.0% | 6.06% | **97.94%** | Synthetic holdout only |
+| **Loaded Market Rate formula MdAPE** | — | — | **3.63%** | Synthetic only; target was generated from a similar schedule |
+| **Turnaround Time (TAT)** | Physical valuation | N/A | **Prototype, sub-second locally** | Not a production SLA |
+| **Confidence** | — | — | **Prototype conformal band on the model cross-check** | Not a live-transaction guarantee |
+| **Explainability** | — | — | **Loading amounts on Market Rate** | Not TreeSHAP |
+| **Physical inspection** | — | — | **May be reduced on clean files** | Not waived; refer to valuer when flagged |
 
 ---
 
@@ -299,7 +302,7 @@ To evaluate HeroVal-AI honestly, we implemented **Spatial Block Cross-Validation
 
 ### 3.4 Benchmark Superiority over Existing AVMs
 
-The model was rigorously benchmarked on 12,000 multi-city transactions against existing market approaches:
+The LightGBM cross-check was benchmarked on 12,000 **synthetic** records with a random holdout. The original text said spatial block cross-validation; the training script uses a random split. A later micro-market holdout retrain scored MdAPE 7.70% on unseen synthetic markets:
 
 ```
 +----------------------------------------------------------------------------------------------------+
@@ -334,7 +337,9 @@ HeroVal-AI delivers a **Triple-Layer Explainability Framework**:
    - Forced Sale Value (FSV)           - Positive / Negative Drivers       - Data Density Tier (A, B, C)
 ```
 
-### 4.1 TreeSHAP Local Feature Attribution in Indian Rupees
+### 4.1 Loading explanation in Indian Rupees
+
+The current code does not compute TreeSHAP. It shows each loading as a percentage of Market Rate and the resulting rupee amount.
 
 Rather than outputting abstract mathematical scores, HeroVal-AI computes exact Shapley Additive Explanations (**TreeSHAP**) and translates them directly into **Indian Rupee (₹ Lakhs) adjustments** relative to the micro-market baseline:
 
@@ -606,9 +611,9 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/valuate \
 
 HeroVal-AI addresses every single evaluation dimension of the **Hero Housing Fintech Challenge**:
 
-1. **Accuracy & Feasibility (Rubric #1):** Achieves **4.61% MdAPE** and **83.28% P10 Accuracy** on spatial cross-validation, beating legacy models by 3x.
+1. **Accuracy & Feasibility (Rubric #1):** On the synthetic random holdout, the LightGBM cross-check MdAPE is 4.61%. This is not a live-market result and not a claim against Hero Housing's current valuers.
 2. **Innovative Data Use (Rubric #2):** Fuses structured IGRS deeds, municipal circle rates, and RERA registries with unstructured Sentinel-2 satellite imagery, OSMnx road graphs, and macro-economic indices.
-3. **Rigorous Explainability (Rubric #3):** Delivers full Rupee-value local TreeSHAP decompositions and distribution-free Inductive Conformal Prediction intervals, eliminating the black-box dilemma for credit committees.
+3. **Explainability (Rubric #3):** Shows Loaded Market Value, each loading on Market Rate, Circular Value as a reference, and a prototype model interval.
 4. **Regulatory Fit (Rubric #4):** Built strictly around NHB Master Directions, statutory LTV limits, Forced Sale Value recovery mandates, and the Fair Practices Code.
 5. **Pan-India Scalability (Rubric #5):** Sub-second microservices architecture with hierarchical H3 spatial imputation to handle cold-start Tier-2/3/4 towns.
 6. **Hero Housing Business Impact (Rubric #6):** Converts property appraisal from a 5-day cost center into a 30-second competitive advantage—saving **₹18.6 Crores annually** and enabling instant, risk-based mortgage lending.

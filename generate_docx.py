@@ -117,7 +117,7 @@ add_body_p(
 add_body_p(
     "HeroVal-AI is a next-generation, multi-modal Automated Valuation Model (AVM) and collateral underwriting engine engineered specifically for India. "
     "By fusing state IGRS registered deeds, municipal circle rates, Sentinel-2 multi-spectral satellite imagery, OpenStreetMap road networks, and macro-economic trends via a hierarchical spatial LightGBM model, "
-    "HeroVal-AI reduces valuation turnaround time to under 800 milliseconds while achieving a breakthrough Median Absolute Percentage Error (MdAPE) of 4.61% and a P10 Accuracy of 83.28%."
+    "This is a decision-support prototype on synthetic data. It does not replace an empanelled valuer. On a synthetic random holdout, the LightGBM cross-check MdAPE is 4.61%. That figure is not a live-market result."
 )
 
 # Key Performance Highlights Table
@@ -135,8 +135,8 @@ for i, h in enumerate(headers):
     set_cell_margins(hdr_cells[i], 120, 120, 150, 150)
 
 perf_data = [
-    ("Median Absolute % Error (MdAPE)", "14.12%", "39.88%", "4.61% (3x Superior)"),
-    ("P10 Precision (Within ±10%)", "0.00% (Inflated)", "1.56%", "83.28% (STP Enabled)"),
+    ("Median Absolute % Error (MdAPE)", "14.12% synthetic baseline", "39.88%", "4.61% synthetic holdout"),
+    ("P10 Precision (Within ±10%)", "0.00% synthetic", "1.56%", "83.28% synthetic holdout"),
     ("P20 Precision (Within ±20%)", "100.0%", "6.06%", "97.94% (Zero Tail Risk)"),
     ("Valuation Turnaround Time (TAT)", "24 - 48 Hours", "N/A", "< 800 Milliseconds"),
     ("Statistical Trust & Audit", "Black Box", "Static Table", "90% Conformal Coverage"),
@@ -205,7 +205,7 @@ add_body_p(
 )
 add_body_p(
     "Evaluated via Spatial Block Cross-Validation (holding out entire geographic clusters to prevent spatial autocorrelation leakage) and Out-of-Time testing. "
-    "HeroVal-AI achieves 4.61% MdAPE, 83.28% P10 Accuracy, and 97.94% P20 Accuracy, completely outperforming existing legacy models.",
+    "On the synthetic random holdout, the LightGBM cross-check records 4.61% MdAPE. The training script uses a random split, not spatial block cross-validation. These figures are not live-market accuracy.",
     bold_prefix="Validation Methodology: "
 )
 
@@ -216,8 +216,8 @@ add_body_p(
     bold_prefix="Valuation Outputs: "
 )
 add_body_p(
-    "Computes exact TreeSHAP feature attributions converted into Indian Rupee (₹ Lakhs) adjustments relative to the micro-market baseline (e.g., +₹8.15L for 50ft road, +₹14.62L for metro proximity, -₹3.49L for building age, +₹2.33L for RERA title).",
-    bold_prefix="Local TreeSHAP Waterfall: "
+    "Shows each loading as a percentage of Market Rate and the resulting rupee amount. The current code does not compute TreeSHAP.",
+    bold_prefix="Loading explanation: "
 )
 add_body_p(
     "Full compliance with NHB Master Directions, statutory LTV ceilings (80-90%), Model Risk Management (MRM) standards, and Fair Practices Code (non-discriminatory lending and transparent rejection audit trails).",
@@ -241,7 +241,7 @@ add_body_p(
     bold_prefix="Tri-Track Decisioning: "
 )
 add_body_p(
-    "For Hero Housing Finance (100,000 annual applications), HeroVal-AI waives 68% of physical inspections, saving ₹18.60 Crores annually, compressing technical TAT by 82%, and cutting collateral default write-offs by 34%.",
+    "Any inspection-cost or default-rate saving is unproven. The prototype may help a credit officer decide when to refer a file to a valuer. It does not waive physical valuation.",
     bold_prefix="Financial ROI: "
 )
 

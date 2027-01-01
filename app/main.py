@@ -69,10 +69,11 @@ def health():
         "status": "healthy",
         "service": "HeroVal-AI Digital Property Valuation Engine",
         "target_organization": "Hero Housing Finance Limited (HFC)",
-        "model_architecture": "Hierarchical Spatial Gradient Boosted Tree + Conformal Predictor + Satellite CV Extractor",
-        "accuracy_mdape": f"{conformal_meta['benchmark_summary']['HeroVal_AI']['MdAPE']}%",
-        "p10_accuracy": f"{conformal_meta['benchmark_summary']['HeroVal_AI']['P10']}%",
-        "conformal_confidence_guarantee": "90% Statistically Calibrated"
+        "model_architecture": "Prototype LightGBM cross-check plus loaded Market Rate valuation",
+        "accuracy_mdape": f"{conformal_meta['benchmark_summary']['HeroVal_AI']['MdAPE']}% on synthetic holdout",
+        "p10_accuracy": f"{conformal_meta['benchmark_summary']['HeroVal_AI']['P10']}% on synthetic holdout",
+        "conformal_confidence_guarantee": "Prototype band calibrated on synthetic data; not a live-transaction guarantee",
+        "data_status": "synthetic prototype"
     }
 
 @app.get("/api/v1/presets")
@@ -201,6 +202,8 @@ def valuate_property(req: ValuationRequest):
         result = engine.valuate(data)
         return result
     except MarketRateUnavailableError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

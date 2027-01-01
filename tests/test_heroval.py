@@ -100,6 +100,7 @@ def test_03_conformal_prediction_bounds(engine):
     assert conf["interval_applies_to"] == "model_estimated_value_lakhs"
     assert conf["margin_error_pct"] > 0
     assert "90%" in conf["coverage_guarantee"]
+    assert "synthetic" in conf["coverage_guarantee"].lower()
 
 # TEST 4: Statutory Mortgage Metrics (NHB/RBI Requirements)
 def test_04_statutory_mortgage_metrics(engine):
@@ -173,7 +174,7 @@ def test_06_hero_housing_credit_decision_engine(engine):
     # Whitefield prototype Loaded Market Value is more than 1.5x Circular Value, so it is flagged for review.
     assert res1["valuation_output"]["market_far_above_circular"] is True
     assert res1["lender_underwriting_decision"]["decision_code"] == "DESKTOP_REVIEW"
-    assert res1["lender_underwriting_decision"]["recommended_ltv_pct"] == 75
+    assert res1["lender_underwriting_decision"]["recommended_ltv_pct"] == 70
     assert res1["valuation_output"]["fair_market_value_lakhs"] == res1["valuation_output"]["loaded_market_value_lakhs"]
     
     p2 = {
@@ -326,8 +327,37 @@ def test_13_market_far_above_circular_is_flagged_for_review(engine):
 
 def test_14_gap_thresholds_are_configurable(engine):
     relaxed = dict(WHITEFIELD)
+    relaxed["market_rate_sqft"] = 8200
     relaxed["market_far_above_circular_ratio"] = 3.0
     res = engine.valuate(relaxed)
     assert res["valuation_output"]["market_far_above_circular"] is False
     assert res["valuation_output"]["gap_thresholds"]["market_far_above_circular_ratio"] == 3.0
+    assert res["valuation_output"]["market_rate_fallback_used"] is False
     assert res["lender_underwriting_decision"]["decision_code"] == "APPROVE_STP"
+
+
+def test_15_conformal_interval_contains_model_estimate_even_below_circular(engine):
+    res = engine.valuate(ELECTRONIC_CITY)
+    conf = res["conformal_confidence"]
+    model_fmv = res["valuation_output"]["model_estimated_value_lakhs"]
+    assert conf["lower_bound_lakhs"] <= model_fmv <= conf["upper_bound_lakhs"]
+    assert res["valuation_output"]["fair_market_value_lakhs"] == res["valuation_output"]["loaded_market_value_lakhs"]
+
+
+def test_16_invalid_floor_and_area_are_rejected(engine):
+    bad_floor = dict(WHITEFIELD)
+    bad_floor["floor"] = 20
+    bad_floor["total_floors"] = 10
+    with pytest.raises(ValueError):
+        engine.valuate(bad_floor)
+    bad_area = dict(WHITEFIELD)
+    bad_area["carpet_sqft"] = 0
+    with pytest.raises(ValueError):
+        engine.valuate(bad_area)
+
+
+def test_17_missing_market_rate_is_flagged_for_review(engine):
+    res = engine.valuate(WHITEFIELD)
+    assert res["valuation_output"]["market_rate_fallback_used"] is True
+    assert any("Market Rate was not supplied" in flag for flag in res["lender_underwriting_decision"]["review_flags"])
+    assert res["lender_underwriting_decision"]["decision_code"] != "APPROVE_STP"

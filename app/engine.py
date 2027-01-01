@@ -48,13 +48,22 @@ class HeroValEngine:
     def valuate(self, prop_data: dict) -> dict:
         city = prop_data.get("city") or "Bengaluru"
         micro_market = prop_data.get("micro_market") or "Bengaluru_Whitefield"
+        micro_market_fallback_used = micro_market not in self.micro_markets
         minfo = self.micro_markets.get(micro_market, self.micro_markets["Bengaluru_Whitefield"])
+        if micro_market_fallback_used:
+            micro_market = "Bengaluru_Whitefield"
 
-        carpet_sqft = float(prop_data.get("carpet_sqft") or 1200)
+        carpet_sqft = float(1200 if prop_data.get("carpet_sqft") is None else prop_data.get("carpet_sqft"))
+        if carpet_sqft <= 0:
+            raise ValueError("carpet_sqft must be greater than zero.")
         prop_type = prop_data.get("property_type") or "Apartment"
         bhk = int(prop_data.get("bhk") if prop_data.get("bhk") is not None else 2)
         floor = int(prop_data.get("floor") if prop_data.get("floor") is not None else 4)
         total_floors = int(prop_data.get("total_floors") if prop_data.get("total_floors") is not None else 12)
+        if total_floors < 1:
+            raise ValueError("total_floors must be at least 1.")
+        if floor > total_floors:
+            raise ValueError("floor cannot be greater than total_floors.")
         age_years = float(prop_data.get("age_years") if prop_data.get("age_years") is not None else 3.0)
         road_width_ft = float(prop_data.get("road_width_ft") if prop_data.get("road_width_ft") is not None else 40.0)
         dist_metro_km = float(prop_data.get("dist_metro_km") if prop_data.get("dist_metro_km") is not None else 1.2)
@@ -137,8 +146,9 @@ class HeroValEngine:
             resolve_gap_thresholds(prop_data),
         )
 
-        # Conformal interval remains calibrated on the LightGBM residual model.
-        conf_lower_lakhs = max(model_pred_lakhs * (1 - self.q_90_rel), (circle_rate_sqft * carpet_sqft) / 100000.0 * 0.95)
+        # Conformal interval is calibrated on the LightGBM cross-check, not on Loaded Market Value.
+        # Do not lift the lower bound to the Circular Value: that can put the interval above the model estimate.
+        conf_lower_lakhs = max(model_pred_lakhs * (1 - self.q_90_rel), 0.0)
         conf_upper_lakhs = model_pred_lakhs * (1 + self.q_90_rel)
         margin_error_pct = round(self.q_90_rel * 100, 1)
 
@@ -177,8 +187,16 @@ class HeroValEngine:
             risk_flags.append("High Registry-to-Market Disparity (Potential cash component / under-reporting)")
         if age_years > 20:
             risk_flags.append(f"Aging Structure ({age_years} yrs - residual economic life reduced)")
+        if micro_market_fallback_used:
+            risk_flags.append("Unknown micro-market: prototype fallback locality used; refer to valuer")
+        if market_meta["market_rate_fallback_used"]:
+            review_note = "Market Rate was not supplied; synthetic prototype baseline used"
+        else:
+            review_note = None
         risk_flags.extend(gap["risk_flags"])
         review_flags = list(gap["review_flags"])
+        if review_note:
+            review_flags.append(review_note)
 
         if gap["market_below_circular"]:
             decision = "RED CHANNEL: PHYSICAL FIELD INSPECTION TRIGGERED"
@@ -186,38 +204,43 @@ class HeroValEngine:
             decision_color = "rose"
             action_desc = (
                 "Loaded Market Value is below Circular Value. "
-                "Refer for physical valuation. Do not raise the collateral value to the Circular Rate."
+                "Refer to a valuer for physical valuation. Do not raise the collateral value to the Circular Rate. "
+                "Indicative LTV capped at 60% in this prototype."
             )
-            recommended_ltv_pct = 65
+            recommended_ltv_pct = 60
             inspection_saved_inr = 0
             tat_hours = 48.0
         elif conf_score >= 80 and len(risk_flags) == 0 and len(review_flags) == 0:
-            decision = "GREEN CHANNEL: AUTO-APPROVE DIGITAL VALUATION (STP)"
+            decision = "GREEN CHANNEL: DESK REVIEW CANDIDATE, PHYSICAL VALUATION STILL AVAILABLE"
             decision_code = "APPROVE_STP"
             decision_color = "emerald"
-            action_desc = "Instant collateral approval. Physical field inspection completely waived. Eligible for maximum NHB LTV (85%). Disbursal TAT < 2 hours."
-            recommended_ltv_pct = 85
+            action_desc = (
+                "Decision-support only. A credit officer may rely on this digital estimate for a lower-risk file, "
+                "but physical valuation is not eliminated. Indicative LTV 75% is a prototype cap, not a statutory maximum. "
+                "Apply the prevailing RBI loan-to-value limit for the loan amount."
+            )
+            recommended_ltv_pct = 75
             inspection_saved_inr = 2500
             tat_hours = 0.1
         elif (conf_score >= 65 and len(risk_flags) <= 2) or (len(review_flags) > 0 and len(risk_flags) == 0 and conf_score >= 65):
             decision = "AMBER CHANNEL: DESKTOP HYBRID TECHNICAL REVIEW"
             decision_code = "DESKTOP_REVIEW"
             decision_color = "amber"
-            action_desc = "AI report and satellite imagery routed to in-house technical manager for 10-minute desktop sign-off. Recommended LTV capped at 75%."
+            action_desc = "Refer to an in-house technical reviewer before sanction. Indicative LTV capped at 70% in this prototype."
             if review_flags:
                 action_desc = (
-                    "Market-to-Circular gap flagged for review. "
-                    "Desktop technical sign-off required before relying on the Loaded Market Value."
+                    "Flagged for review. Desktop technical sign-off is required before relying on the Loaded Market Value. "
+                    "Indicative LTV capped at 70% in this prototype."
                 )
-            recommended_ltv_pct = 75
+            recommended_ltv_pct = 70
             inspection_saved_inr = 1800
             tat_hours = 0.5
         else:
             decision = "RED CHANNEL: PHYSICAL FIELD INSPECTION TRIGGERED"
             decision_code = "PHYSICAL_INSPECT"
             decision_color = "rose"
-            action_desc = "Risk anomalies detected. Field engineer dispatched with targeted inspection checklist. Conservative FSV baseline applied for sanction."
-            recommended_ltv_pct = 65
+            action_desc = "Refer to a valuer for physical inspection. Use a conservative collateral value. Indicative LTV capped at 60% in this prototype."
+            recommended_ltv_pct = 60
             inspection_saved_inr = 0
             tat_hours = 48.0
 
@@ -260,6 +283,7 @@ class HeroValEngine:
                 "rate_per_sqft_inr": round(rate_sqft, 0),
                 "realizable_value_lakhs": realizable_value_lakhs,
                 "forced_sale_value_lakhs": distressed_fsv_lakhs,
+                "haircut_note": "Realizable value at 88% of FMV and forced-sale value at 72% of FMV are prototype haircuts, not verified NHB formulae.",
                 "government_circle_value_lakhs": circle_val_lakhs,
                 "circular_rate_sqft": round(circle_rate_sqft, 2),
                 "market_rate_sqft": round(market_rate_sqft, 2),
@@ -298,7 +322,8 @@ class HeroValEngine:
             "conformal_confidence": {
                 "confidence_score": conf_score,
                 "confidence_tier": data_density_tier,
-                "coverage_guarantee": "90% Statistically Guaranteed (Inductive Conformal Prediction)",
+                "coverage_guarantee": "Prototype 90% conformal band on the LightGBM cross-check, calibrated on synthetic holdout data. Not a guarantee on live transactions.",
+                "confidence_score_note": "Heuristic file-quality score, not a calibrated probability of valuation accuracy.",
                 "interval_applies_to": "model_estimated_value_lakhs",
                 "lower_bound_lakhs": round(conf_lower_lakhs, 2),
                 "upper_bound_lakhs": round(conf_upper_lakhs, 2),

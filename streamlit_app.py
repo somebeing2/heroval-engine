@@ -72,42 +72,44 @@ q_90_rel = engine.q_90_rel
 benchmarks = engine.calib_data["benchmark_summary"]
 
 def format_inr(lakhs):
-    if lakhs >= 100:
-        return f"₹{lakhs/100:.2f} Cr"
-    return f"₹{lakhs:.2f} Lakhs"
+    sign = "-" if lakhs < 0 else ""
+    amount = abs(lakhs)
+    if amount >= 100:
+        return f"{sign}₹{amount/100:.2f} Cr"
+    return f"{sign}₹{amount:.2f} Lakhs"
 
 # Presets Data
 PRESETS = {
     "Select a preset...": None,
-    "🏢 Bengaluru Whitefield 3BHK (STP Green Channel)": {
+    "🏢 Bengaluru Whitefield 3BHK": {
         "city": "Bengaluru", "micro_market": "Bengaluru_Whitefield", "property_type": "Apartment",
         "carpet_sqft": 1420, "bhk": 3, "floor": 7, "total_floors": 16, "age_years": 2.5,
         "road_width_ft": 50, "dist_metro_km": 0.8, "amenities_score": 9, "rera_approved": 1,
-        "satellite_ndvi": 0.42, "flood_hazard_score": 1
+        "satellite_ndvi": 0.42, "satellite_density": 0.68, "satellite_rooftop": 5, "flood_hazard_score": 1
     },
     "🏬 Mumbai Bandra West Boutique (Commercial Retail)": {
         "city": "Mumbai", "micro_market": "Mumbai_BandraWest", "property_type": "Commercial_Retail",
         "carpet_sqft": 550, "bhk": 0, "floor": 0, "total_floors": 4, "age_years": 8.0,
         "road_width_ft": 60, "dist_metro_km": 1.5, "amenities_score": 6, "rera_approved": 1,
-        "satellite_ndvi": 0.18, "flood_hazard_score": 1
+        "satellite_ndvi": 0.18, "satellite_density": 0.92, "satellite_rooftop": 4, "flood_hazard_score": 1
     },
     "🏗️ Delhi-NCR Dwarka Expressway High-Rise": {
         "city": "Delhi-NCR", "micro_market": "NCR_DwarkaExpressway", "property_type": "Apartment",
         "carpet_sqft": 1850, "bhk": 3, "floor": 14, "total_floors": 28, "age_years": 1.0,
         "road_width_ft": 80, "dist_metro_km": 2.1, "amenities_score": 9, "rera_approved": 1,
-        "satellite_ndvi": 0.35, "flood_hazard_score": 1
+        "satellite_ndvi": 0.35, "satellite_density": 0.55, "satellite_rooftop": 5, "flood_hazard_score": 1
     },
     "🏡 Jaipur Vaishali Nagar Villa (Tier-2 Hero Sweetspot)": {
         "city": "Jaipur", "micro_market": "Jaipur_VaishaliNagar", "property_type": "Independent_House",
         "carpet_sqft": 2400, "bhk": 4, "floor": 1, "total_floors": 2, "age_years": 5.0,
         "road_width_ft": 40, "dist_metro_km": 3.8, "amenities_score": 6, "rera_approved": 1,
-        "satellite_ndvi": 0.28, "flood_hazard_score": 1
+        "satellite_ndvi": 0.28, "satellite_density": 0.62, "satellite_rooftop": 4, "flood_hazard_score": 1
     },
     "⚠️ Peripheral Unapproved Layout (Red Flag Trigger)": {
         "city": "Bengaluru", "micro_market": "Bengaluru_ElectronicCity", "property_type": "Independent_House",
         "carpet_sqft": 1600, "bhk": 3, "floor": 1, "total_floors": 2, "age_years": 14.0,
         "road_width_ft": 16, "dist_metro_km": 7.5, "amenities_score": 3, "rera_approved": 0,
-        "satellite_ndvi": 0.20, "flood_hazard_score": 4
+        "satellite_ndvi": 0.20, "satellite_density": 0.78, "satellite_rooftop": 2, "flood_hazard_score": 4
     }
 }
 
@@ -122,9 +124,9 @@ st.markdown("""
             </p>
         </div>
         <div style="text-align: right; background: rgba(255,255,255,0.08); padding: 6px 14px; border-radius: 8px;">
-            <span style="color: #38BDF8; font-weight: 800; font-size: 1.1rem;">4.61% MdAPE</span> | 
-            <span style="color: #34D399; font-weight: 800; font-size: 1.1rem;">83.3% P10 Precision</span> | 
-            <span style="color: #F8FAFC; font-weight: 800; font-size: 1.1rem;">90% Conformal Band</span>
+            <span style="color: #38BDF8; font-weight: 800; font-size: 1.1rem;">Synthetic holdout</span> | 
+            <span style="color: #34D399; font-weight: 800; font-size: 1.1rem;">Decision support</span> | 
+            <span style="color: #F8FAFC; font-weight: 800; font-size: 1.1rem;">Not a valuer replacement</span>
         </div>
     </div>
 </div>
@@ -132,7 +134,7 @@ st.markdown("""
 
 # Preset Selector Bar
 selected_preset = st.selectbox("⚡ Quick-Load Representative Indian Real Estate Scenarios:", list(PRESETS.keys()))
-p_defaults = PRESETS.get(selected_preset) or PRESETS["🏢 Bengaluru Whitefield 3BHK (STP Green Channel)"]
+p_defaults = PRESETS.get(selected_preset) or PRESETS["🏢 Bengaluru Whitefield 3BHK"]
 
 # Sidebar Inputs
 st.sidebar.header("📍 Property & Spatial Inputs")
@@ -163,7 +165,7 @@ with col_s2:
 st.sidebar.markdown("---")
 st.sidebar.header("🌐 Infrastructure & Legal Nuances")
 
-road_width_ft = st.sidebar.slider("Road Access Width (Right of Way in ft)", 15, 100, int(p_defaults["road_width_ft"]), step=5)
+road_width_ft = st.sidebar.slider("Road Access Width (Right of Way in ft)", 15, 100, int(p_defaults["road_width_ft"]), step=1)
 dist_metro_km = st.sidebar.slider("Distance to Metro Transit (km)", 0.1, 14.0, float(p_defaults["dist_metro_km"]), step=0.1)
 amenities_score = st.sidebar.slider("Amenities & Security Rating (1-10)", 1, 10, int(p_defaults["amenities_score"]))
 
@@ -210,8 +212,8 @@ payload = {
     "amenities_score": int(amenities_score),
     "rera_approved": int(rera_val),
     "satellite_ndvi": float(satellite_ndvi),
-    "satellite_density": 0.65,
-    "satellite_rooftop": 4,
+    "satellite_density": float(p_defaults.get("satellite_density", 0.65)),
+    "satellite_rooftop": int(p_defaults.get("satellite_rooftop", 4)),
     "flood_hazard_score": int(flood_score),
     "lat": lat,
     "lon": lon,
@@ -221,7 +223,15 @@ if market_rate_sqft:
 if circle_rate_sqft:
     payload["circle_rate_sqft"] = float(circle_rate_sqft)
 
-result = engine.valuate(payload)
+if floor > total_floors:
+    st.error("Floor cannot be greater than total floors.")
+    st.stop()
+
+try:
+    result = engine.valuate(payload)
+except Exception as exc:
+    st.error(f"Valuation could not be completed: {exc}")
+    st.stop()
 valuation = result["valuation_output"]
 pred_lakhs = valuation["fair_market_value_lakhs"]
 rate_sqft = valuation["rate_per_sqft_inr"]
@@ -239,7 +249,7 @@ decision = result["lender_underwriting_decision"]
 # Main Layout Tabs
 tab1, tab2, tab3, tab4 = st.tabs([
     "📊 Valuation & Credit Decision",
-    "🔍 Explainability & SHAP Waterfall",
+    "🔍 Loadings and explanation",
     "🛰️ Geospatial & Satellite Intelligence",
     "📈 Analytics & Model Benchmarks"
 ])
@@ -285,12 +295,16 @@ with tab1:
     st.markdown("---")
 
     # Conformal Interval Display
-    st.subheader("🛡️ Statistically Calibrated Confidence Bounds (90% Inductive Conformal Prediction)")
+    st.subheader("Model cross-check interval (prototype, synthetic calibration)")
     col_c1, col_c2 = st.columns([3, 1])
     with col_c1:
-        st.info(f"**90% Prediction Interval:** **{format_inr(conf_lower_lakhs)}**  ←───  **{format_inr(pred_lakhs)}**  ───→  **{format_inr(conf_upper_lakhs)}** (Margin: ±{q_90_rel*100:.1f}%)")
+        st.info(
+            f"**LightGBM cross-check interval:** **{format_inr(conf_lower_lakhs)}** to **{format_inr(conf_upper_lakhs)}** "
+            f"around the model estimate **{format_inr(valuation['model_estimated_value_lakhs'])}** "
+            f"(±{q_90_rel*100:.1f}%). This band is not the Loaded Market Value interval."
+        )
     with col_c2:
-        st.success(f"**Confidence Score:** **{conf_score}/100**\n\n*Coverage: 90.94%*")
+        st.success(f"**File-quality score:** **{conf_score}/100**\n\n*Heuristic, not a calibrated probability. Synthetic-data conformal coverage was 90.94%.*")
 
     st.markdown("---")
 
@@ -300,25 +314,25 @@ with tab1:
     if decision_code == "APPROVE_STP":
         st.markdown(f"""
         <div class="decision-box decision-green">
-            <h3 style="margin: 0; color: #065F46;">🟢 GREEN CHANNEL: AUTO-APPROVE DIGITAL VALUATION (STP)</h3>
-            <p style="margin: 6px 0 10px 0;">Instant collateral approval. Physical field inspection completely waived. Eligible for maximum NHB LTV (85%). Disbursal TAT < 2 hours.</p>
-            <b>Recommended LTV:</b> 85% | <b>Max Loan Eligibility:</b> {format_inr(distressed_fsv_lakhs * 0.85)} | <b>Inspection Cost Saved:</b> ₹2,500 | <b>TAT:</b> < 2 Hours
+            <h3 style="margin: 0; color: #065F46;">GREEN CHANNEL: DESK REVIEW CANDIDATE</h3>
+            <p style="margin: 6px 0 10px 0;">Decision support only. Physical valuation is not eliminated. Indicative prototype LTV 75%, subject to the prevailing RBI cap for the loan amount.</p>
+            <b>Indicative LTV:</b> {decision['recommended_ltv_pct']}% | <b>Indicative max loan on FSV:</b> {format_inr(decision['max_eligible_loan_lakhs'])}
         </div>
         """, unsafe_allow_html=True)
     elif decision_code == "DESKTOP_REVIEW":
         st.markdown(f"""
         <div class="decision-box decision-amber">
             <h3 style="margin: 0; color: #92400E;">🟡 AMBER CHANNEL: DESKTOP HYBRID TECHNICAL REVIEW</h3>
-            <p style="margin: 6px 0 10px 0;">AI report & satellite cues routed to in-house technical manager for 10-minute digital sign-off. LTV capped at 75%.</p>
-            <b>Recommended LTV:</b> 75% | <b>Max Loan Eligibility:</b> {format_inr(distressed_fsv_lakhs * 0.75)} | <b>Inspection Cost Saved:</b> ₹1,800 | <b>TAT:</b> 30 Minutes
+            <p style="margin: 6px 0 10px 0;">{decision['action_desc']}</p>
+            <b>Indicative LTV:</b> {decision['recommended_ltv_pct']}% | <b>Indicative max loan on FSV:</b> {format_inr(decision['max_eligible_loan_lakhs'])}
         </div>
         """, unsafe_allow_html=True)
     else:
         st.markdown(f"""
         <div class="decision-box decision-red">
             <h3 style="margin: 0; color: #9F1239;">🔴 RED CHANNEL: PHYSICAL FIELD SURVEY TRIGGERED</h3>
-            <p style="margin: 6px 0 10px 0;">Critical risk anomalies detected. Field surveyor dispatched with targeted anomaly verification checklist.</p>
-            <b>Recommended LTV:</b> 65% | <b>Max Loan Eligibility:</b> {format_inr(distressed_fsv_lakhs * 0.65)} | <b>Inspection TAT:</b> 48 Hours
+            <p style="margin: 6px 0 10px 0;">{decision['action_desc']}</p>
+            <b>Indicative LTV:</b> {decision['recommended_ltv_pct']}% | <b>Indicative max loan on FSV:</b> {format_inr(decision['max_eligible_loan_lakhs'])}
         </div>
         """, unsafe_allow_html=True)
 
@@ -361,7 +375,7 @@ with tab2:
     shap_chart_df = shap_df[shap_df["Factor"] != "Unloaded Market Rate Base"].copy()
     fig = px.bar(
         shap_chart_df, x="Impact (₹ Lakhs)", y="Factor", orientation="h",
-        title="Rupee-Value Attribution (TreeSHAP Style)",
+        title="Loading amounts calculated on Market Rate",
         color="Impact (₹ Lakhs)", color_continuous_scale="RdYlGn"
     )
     fig.update_layout(height=400, yaxis={"categoryorder": "total ascending"})
@@ -378,7 +392,7 @@ with tab3:
         st.metric("Metro Transit Proximity", f"{dist_metro_km} km", "Walkable" if dist_metro_km <= 1.0 else "Feeder Required")
     with col_g3:
         st.metric("Flood Inundation Hazard", f"Zone {flood_score}/5", "Safe Zone" if flood_score <= 2 else "Inundation Risk")
-        st.metric("Rooftop Structural Grade", "Grade 4 (RCC Slab)", "Computer Vision Verified")
+        st.metric("Rooftop Structural Grade", f"Grade {payload['satellite_rooftop']} / 5", "Prototype input, not a live CV extract")
 
     st.markdown("---")
     st.subheader("📍 Interactive Micro-Market Map (H3 Spatial Context)")
@@ -408,11 +422,11 @@ with tab3:
 with tab4:
     st.subheader("📈 Analytics & Quantitative Model Benchmarks")
     st.markdown("""
-    HeroVal-AI was trained on **12,000 multi-city transactions** across 8 Indian micro-markets and evaluated using **Spatial Block Cross-Validation** (holding out entire geographic clusters to prevent spatial autocorrelation leakage):
+    The LightGBM cross-check was trained on **12,000 synthetic records**. The stored benchmark is a random holdout on that synthetic data, not a spatial block test and not a live-market result. A separate micro-market holdout retrain was weaker, so those figures are not shown as production accuracy.
     """)
     
     bench_data = {
-        "Valuation Methodology": ["HeroVal-AI (Hierarchical Spatial Ensemble)", "Legacy Portal AVM (Asking Price Scraping)", "Govt Circle Rate Baseline (Ready Reckoner)"],
+        "Valuation Methodology": ["LightGBM cross-check on synthetic holdout", "Portal asking-price baseline on the same synthetic holdout", "Circular Rate x area on the same synthetic holdout"],
         "MdAPE (% Error)": [f"{benchmarks['HeroVal_AI']['MdAPE']}%", f"{benchmarks['Legacy_Portal_AVM']['MdAPE']}%", f"{benchmarks['Govt_Circle_Rate']['MdAPE']}%"],
         "P10 Precision (Within ±10%)": [f"{benchmarks['HeroVal_AI']['P10']}%", f"{benchmarks['Legacy_Portal_AVM']['P10']}%", f"{benchmarks['Govt_Circle_Rate']['P10']}%"],
         "P20 Precision (Within ±20%)": [f"{benchmarks['HeroVal_AI']['P20']}%", f"{benchmarks['Legacy_Portal_AVM']['P20']}%", f"{benchmarks['Govt_Circle_Rate']['P20']}%"],

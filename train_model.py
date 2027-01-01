@@ -306,10 +306,11 @@ print("\nBenchmark Summary vs Existing Approaches:")
 print(json.dumps(benchmark_summary, indent=2))
 
 # Save artifacts
-os.makedirs("/home/user/heroval-engine/models", exist_ok=True)
-joblib.dump(model, "/home/user/heroval-engine/models/heroval_lightgbm.pkl")
+MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+os.makedirs(MODEL_DIR, exist_ok=True)
+joblib.dump(model, os.path.join(MODEL_DIR, "heroval_lightgbm.pkl"))
 
-with open("/home/user/heroval-engine/models/conformal_calib.json", "w") as f:
+with open(os.path.join(MODEL_DIR, "conformal_calib.json"), "w") as f:
     json.dump({
         "q_90_rel": float(q_90_rel),
         "q_90_abs": float(q_90_abs),
@@ -330,7 +331,7 @@ for item in sample_properties:
         elif isinstance(v, (np.ndarray, list)):
             item[k] = list(v)
 
-with open("/home/user/heroval-engine/models/sample_properties.json", "w") as f:
+with open(os.path.join(MODEL_DIR, "sample_properties.json"), "w") as f:
     json.dump(sample_properties, f, indent=2)
 
-print("\nModel artifacts and benchmarks successfully saved to /home/user/heroval-engine/models/")
+print(f"\nModel artifacts and benchmarks successfully saved to {MODEL_DIR}")

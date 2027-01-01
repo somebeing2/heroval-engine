@@ -5,7 +5,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688.svg)](https://fastapi.tiangolo.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**Status:** Working prototype on realistic synthetic data · Live demo available · Ready for production data retraining
+**Status:** Decision-support prototype on synthetic data. It does not replace an empanelled valuer.
 
 > **Hackathon submission for the Hero Housing Fintech Challenge (Problem Statement 1: AI-Powered Digital Property Valuation Engine for India)**
 
@@ -23,7 +23,7 @@
 
 Collateral valuation remains one of the slowest and most expensive bottlenecks in Indian housing finance (3-7 days, ₹1,500-3,500 per file, ±18-25% inter-valuer variance).
 
-**HeroVal-AI** is a multi-modal geospatial AVM that fuses IGRS deeds, circle rates, RERA, Sentinel-2 NDVI/NDBI, OSM road graphs, flood hazard, and portal listings (with asking-price deflation). It produces explainable valuations with **Inductive Conformal Prediction** 90% bounds suitable for NHB/RBI audit.
+**HeroVal-AI** is a collateral decision-support prototype. The reported Fair Market Value is the Loaded Market Value. A LightGBM model is retained only as a cross-check. Physical valuation is reduced only where the file is clean; it is not eliminated.
 
 ### Valuation and loading (jury clarification)
 
@@ -47,15 +47,19 @@ The loading percentages are the prototype schedule already used in this codebase
 
 ### Performance (synthetic data, held-out evaluation)
 
-| Metric | Legacy Portal AVM | Circle Rate | **HeroVal-AI** |
-| :--- | :---: | :---: | :---: |
-| MdAPE | ~14% | ~39% | **~8.6%** |
-| P10 (≤ ±10%) | ~0% | ~2% | **~55%** |
-| P20 (≤ ±20%) | 100% | ~7% | **~72%** |
-| Latency | 24-48 hrs | N/A | **<100 ms** |
-| Confidence | None | None | **90% Conformal** |
+These figures are from a random holdout on 12,000 **synthetic** records. They are not live-market results and are not a comparison with Hero Housing's empanelled valuers.
 
-> Prototype metrics on realistic synthetic data. The pipeline is designed for direct retraining on production transaction files.
+| Check on synthetic holdout | MdAPE | MAPE | P10 |
+| :--- | :---: | :---: | :---: |
+| LightGBM cross-check | 4.61% | 5.93% | 83.28% |
+| Loaded Market Rate formula | 3.63% | 4.42% | 92.39% |
+| Circular Rate × area | 39.88% | — | 1.56% |
+
+The loaded formula scores well here because the synthetic target was generated from a similar schedule. That does not establish accuracy on real transactions.
+
+A separate retrain that held out four micro-markets produced MdAPE 7.70% and conformal coverage 70.4% on those unseen synthetic markets. The stored model was not replaced, because the headline value is the loading formula and the spatial retrain was weaker.
+
+The conformal band applies to the LightGBM cross-check, not to the Loaded Market Value.
 
 ---
 
@@ -65,10 +69,10 @@ This is a complete analytics project spanning the value chain:
 
 - **Descriptive**: H3 spatial distributions, micro-market medians, Market Rate vs Circular Rate disparity.
 - **Diagnostic**: Asking-price inflation (10-18%), cash-to-cheque spreads, spatial autocorrelation.
-- **Predictive**: LightGBM on 20+ engineered features + hierarchical spatial comps + conformal prediction (evaluated on held-out data).
-- **Prescriptive**: Green / Amber / Red tri-track routing with dynamic LTV and inspection waiver logic.
+- **Predictive**: LightGBM cross-check on synthetic features, with a prototype conformal band.
+- **Prescriptive**: Green / Amber / Red routing for credit review. Green means a desk-review candidate, not automatic sanction and not a waiver of valuation policy.
 
-Feature importance (spatial model): carpet area, H3 comps, circle rate, age, metro distance, road width, NDVI dominate - consistent with Indian real-estate economics.
+Limitations: synthetic rates, prototype loading percentages, heuristic file-quality score, no live deed or satellite ingestion, and no substitute for title, legal, or physical inspection.
 
 ---
 
@@ -82,10 +86,12 @@ pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-**Live demo already deployed**: [https://heroval-engine-jqniybq36tnkvsnyc9ceev.streamlit.app/](https://heroval-engine-jqniybq36tnkvsnyc9ceev.streamlit.app/)
+**Live demo URL** (updates only after the deployed branch is changed or merged): [https://heroval-engine-jqniybq36tnkvsnyc9ceev.streamlit.app/](https://heroval-engine-jqniybq36tnkvsnyc9ceev.streamlit.app/)
+
+Streamlit Community Cloud should use `streamlit_app.py` and `requirements.txt`. This branch also adds `runtime.txt` (`python-3.12`). Merging to `main` updates the live app only if that app is configured to deploy from `main`. Until then, point the app at `cursor/market-rate-loading-5430` and `streamlit_app.py`.
 
 ---
 
 ## Regulatory Fit
 
-NHB LTV / Forced Sale Value guidelines, Fair Practices Code (no protected attributes), full audit trail with conformal intervals and factor attributions.
+The prototype shows collateral value, indicative LTV, and flags for valuer referral. Indicative LTVs are prototype caps, not a statement of the current RBI or NHB limit for a given loan. Realizable-value and forced-sale haircuts are prototype assumptions. No protected personal attributes are used.

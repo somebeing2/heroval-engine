@@ -301,20 +301,20 @@
     </div>
     <div class="header-badges">
       <div class="kpi-badge">
-        <div class="val">4.61%</div>
-        <div class="lbl">MdAPE Accuracy</div>
+        <div class="val">Synthetic</div>
+        <div class="lbl">Prototype data</div>
       </div>
       <div class="kpi-badge">
-        <div class="val">83.3%</div>
-        <div class="lbl">P10 Precision</div>
+        <div class="val">Support</div>
+        <div class="lbl">Not a valuer</div>
       </div>
       <div class="kpi-badge">
-        <div class="val">90%</div>
-        <div class="lbl">Conformal Coverage</div>
+        <div class="val">Loaded</div>
+        <div class="lbl">Market Rate FMV</div>
       </div>
       <div class="kpi-badge">
-        <div class="val">&lt; 800ms</div>
-        <div class="lbl">Inference TAT</div>
+        <div class="val">Review</div>
+        <div class="lbl">Credit decision aid</div>
       </div>
     </div>
   </header>
@@ -489,7 +489,7 @@
             <span class="tag">Empirical Test</span>
           </div>
           <p style="font-size: 0.78rem; color: #64748B; margin-bottom: 0.5rem;">
-            Evaluated on held-out test sets across 8 Indian cities with Spatial Block Cross-Validation:
+            LightGBM cross-check on a synthetic random holdout. Not a live-market accuracy claim:
           </p>
           <table class="bench-table">
             <thead>
@@ -502,7 +502,7 @@
             </thead>
             <tbody>
               <tr class="highlight-row">
-                <td>🚀 HeroVal-AI (Ensemble)</td>
+                <td>LightGBM cross-check</td>
                 <td>4.61%</td>
                 <td>83.28%</td>
                 <td>97.94%</td>
@@ -522,7 +522,7 @@
             </tbody>
           </table>
           <small style="display:block; margin-top: 0.5rem; color: #64748B; font-size: 0.7rem;">
-            *Legacy portal AVMs consistently overestimate real transactions by 10-18% due to uncalibrated asking price bias.
+            These figures are from synthetic prototype data. They are not evidence against live AVMs or empanelled valuers.
           </small>
         </div>
       </div>
@@ -632,8 +632,8 @@
         <!-- Explainability: SHAP Waterfall Decomposition -->
         <div class="card">
           <div class="card-header">
-            <h2>🔍 Explainable AI: Feature Value Attribution (SHAP Waterfall)</h2>
-            <span class="tag">Rupee-Value Decomposition</span>
+            <h2>Loading explanation</h2>
+            <span class="tag">Calculated on Market Rate</span>
           </div>
           <p style="font-size: 0.78rem; color: #64748B; margin-bottom: 0.75rem;">
             Auditable breakdown of the loaded Market Rate valuation in ₹ Lakhs:
@@ -803,7 +803,7 @@
 
     async function runValuation() {
       const btn = document.getElementById("submitBtn");
-      btn.innerHTML = "<span>⏳ Computing Neural Inference & Conformal Bounds...</span>";
+      btn.innerHTML = "<span>Computing loaded Market Rate valuation...</span>";
 
       const payload = {
         city: document.getElementById("city").value,
