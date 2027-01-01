@@ -40,8 +40,12 @@ with open(os.path.join(REPO_ROOT, "models", "conformal_calib.json"), "r") as f:
     conformal_meta = json.load(f)
 
 class ValuationRequest(BaseModel):
-    city: str = "Bengaluru"
-    micro_market: str = "Bengaluru_Whitefield"
+    city: str = "Bangalore"
+    micro_market: str = "Whitefield"
+    locality: Optional[str] = "Whitefield"
+    ready_to_move: int = 1
+    under_construction: int = 0
+    resale: int = 1
     property_type: str = "Apartment"
     carpet_sqft: float = 1250.0
     bhk: int = 3
@@ -69,21 +73,103 @@ def health():
         "status": "healthy",
         "service": "HeroVal-AI Digital Property Valuation Engine",
         "target_organization": "Hero Housing Finance Limited (HFC)",
-        "model_architecture": "Prototype LightGBM cross-check plus loaded Market Rate valuation",
-        "accuracy_mdape": f"{conformal_meta['benchmark_summary']['HeroVal_AI']['MdAPE']}% on synthetic holdout",
-        "p10_accuracy": f"{conformal_meta['benchmark_summary']['HeroVal_AI']['P10']}% on synthetic holdout",
-        "conformal_confidence_guarantee": "Prototype band calibrated on synthetic data; not a live-transaction guarantee",
-        "data_status": "synthetic prototype"
+        "model_architecture": "LightGBM cross-check plus locality median Market Rate from real listings",
+        "accuracy_mdape": f"{conformal_meta['benchmark_summary']['random_holdout']['model']['MdAPE']}% MdAPE on a random holdout of real listing prices",
+        "p10_accuracy": f"{conformal_meta['benchmark_summary']['random_holdout']['model']['P10']}% within 10% on that holdout",
+        "conformal_confidence_guarantee": "90% band calibrated on listing prices; coverage is measured, not a deed-price guarantee",
+        "data_status": "real listing prices, not registered deeds"
     }
 
 @app.get("/api/v1/presets")
 def get_presets():
+    return [
+        {
+            "id": "blr_whitefield",
+            "name": "Bangalore Whitefield — desk candidate",
+            "city": "Bangalore",
+            "locality": "Whitefield",
+            "micro_market": "Whitefield",
+            "carpet_sqft": 1200,
+            "bhk": 2,
+            "rera_approved": 1,
+            "ready_to_move": 1,
+            "under_construction": 0,
+            "resale": 1,
+            "property_type": "Apartment",
+            "floor": 4,
+            "total_floors": 12,
+            "age_years": 3,
+            "road_width_ft": 40,
+            "dist_metro_km": 1.2,
+            "amenities_score": 8,
+            "flood_hazard_score": 1,
+            "satellite_ndvi": 0.38,
+            "satellite_density": 0.65,
+            "satellite_rooftop": 4,
+            "notes": "Listing median Market Rate from 220 cleaned Whitefield listings. Circular Rate left blank until a published guidance value is entered."
+        },
+        {
+            "id": "mum_thane_west",
+            "name": "Mumbai Thane West — review if Circular Rate is far below Market Rate",
+            "city": "Mumbai",
+            "locality": "Thane West",
+            "micro_market": "Thane West",
+            "carpet_sqft": 900,
+            "bhk": 2,
+            "rera_approved": 1,
+            "ready_to_move": 1,
+            "under_construction": 0,
+            "resale": 1,
+            "property_type": "Apartment",
+            "floor": 4,
+            "total_floors": 12,
+            "age_years": 3,
+            "road_width_ft": 40,
+            "dist_metro_km": 1.2,
+            "amenities_score": 8,
+            "flood_hazard_score": 1,
+            "satellite_ndvi": 0.38,
+            "satellite_density": 0.65,
+            "satellite_rooftop": 4,
+            "notes": "Listing median from 63 cleaned Thane West listings. Enter a Circular Rate to run the gap check."
+        },
+        {
+            "id": "blr_ecity_under_construction",
+            "name": "Bangalore Electronics City Phase 1 — refer, under construction",
+            "city": "Bangalore",
+            "locality": "Electronics City Phase 1",
+            "micro_market": "Electronics City Phase 1",
+            "carpet_sqft": 1100,
+            "bhk": 2,
+            "rera_approved": 0,
+            "ready_to_move": 0,
+            "under_construction": 1,
+            "resale": 0,
+            "property_type": "Apartment",
+            "floor": 4,
+            "total_floors": 12,
+            "age_years": 0,
+            "road_width_ft": 40,
+            "dist_metro_km": 1.2,
+            "amenities_score": 8,
+            "flood_hazard_score": 1,
+            "satellite_ndvi": 0.38,
+            "satellite_density": 0.65,
+            "satellite_rooftop": 4,
+            "notes": "Under-construction listing. Refer for physical valuation. Market Rate is the locality listing median, not a Circular Rate."
+        },
+    ]
+
     curated = [
         {
             "id": "blr_whitefield_apt",
-            "name": "Bengaluru - Whitefield IT Corridor (3 BHK)",
-            "city": "Bengaluru",
-            "micro_market": "Bengaluru_Whitefield",
+            "name": "Bangalore - Whitefield (listing median, n=220)",
+            "city": "Bangalore",
+            "micro_market": "Whitefield",
+            "locality": "Whitefield",
+            "ready_to_move": 1,
+            "under_construction": 0,
+            "resale": 1,
             "property_type": "Apartment",
             "carpet_sqft": 1420,
             "bhk": 3,
@@ -193,7 +279,11 @@ def get_benchmarks():
 
 @app.get("/api/v1/micromarkets")
 def get_micromarkets():
-    return conformal_meta["micro_markets"]
+    return {
+        key: value
+        for key, value in engine.micro_markets.items()
+        if value["sample_size"] >= 10
+    }
 
 @app.post("/api/v1/valuate")
 def valuate_property(req: ValuationRequest):

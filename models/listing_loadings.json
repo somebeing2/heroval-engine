@@ -1,0 +1,14 @@
+{
+  "rera": {
+    "median_city_effect_pct": -0.39,
+    "cities_used": 41
+  },
+  "under_construction": {
+    "median_city_effect_pct": -0.22,
+    "cities_used": 44
+  },
+  "resale": {
+    "median_city_effect_pct": 0.06,
+    "cities_used": 28
+  }
+}

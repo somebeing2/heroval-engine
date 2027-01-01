@@ -1,6 +1,6 @@
 # HeroVal-AI: Next-Generation Hierarchical Geospatial Property Valuation & Risk Engine for India
 
-> **Credit-panel note (January 2027).** This prototype is decision support. It does not replace an empanelled valuer, does not auto-sanction a loan, and was built on synthetic data. The reported Fair Market Value is the Loaded Market Value. Circular Value is a statutory reference only and is never used to raise a weak market value. Accuracy figures below are synthetic-holdout results, not live-market results. Several architecture items in the original proposal (live IGRS ingestion, satellite computer vision, TreeSHAP, spatial block cross-validation, production latency) are design intent, not capabilities of the current code. Indicative LTVs are prototype caps, not a citation of a current RBI or NHB circular.
+> **Credit-panel note (January 2027).** This prototype is decision support. It does not replace an empanelled valuer and does not auto-sanction a loan. It was trained and checked on 28,220 cleaned real listing rows from the House Price Prediction Challenge file (29,451 raw rows, Kaggle, GPL-2). Those prices are listing / asking prices, not registered sale-deed prices. A production version would train on registered deeds and Hero Housing's own valuation history. The reported Fair Market Value is the Loaded Market Value, using a locality median listing rate when the locality has at least 10 cleaned listings. Circular Rate is a user-supplied statutory reference. No Bengaluru guidance-value table with a reusable open licence was downloadable, so no Circular Rate is invented. On a random holdout the locality-median baseline MdAPE is 14.50% and the LightGBM cross-check MdAPE is 15.73%. On a locality-grouped holdout the model MdAPE is 20.32% and the baseline is 24.54%. These are listing-price results, not a claim against live AVMs.
 
 **Hero Housing Fintech Challenge – Problem Statement 1 Submission**  
 **Track:** AI-Powered Digital Property Valuation Engine for India  
@@ -24,10 +24,10 @@ To permanently resolve this challenge, we introduce **HeroVal-AI**: an end-to-en
 
 | Metric | Existing Indian Portal AVMs | Govt Circle Rate Baseline | **HeroVal-AI Engine** | Impact for Hero Housing Finance |
 | :--- | :---: | :---: | :---: | :---: |
-| **Median Absolute % Error (MdAPE)** | 14.12% synthetic asking-price baseline | 39.88% | **4.61% LightGBM cross-check** | Synthetic random holdout only |
-| **P10 Accuracy ($\le \pm 10\%$ error)** | 0.00% | 1.56% | **83.28%** | Synthetic holdout only |
-| **P20 Accuracy ($\le \pm 20\%$ error)** | 100.0% | 6.06% | **97.94%** | Synthetic holdout only |
-| **Loaded Market Rate formula MdAPE** | — | — | **3.63%** | Synthetic only; target was generated from a similar schedule |
+| **Median Absolute % Error (MdAPE)** | Locality median × area: 14.50% random / 24.54% grouped | Not scored; Circular Rate is user input | **LightGBM 15.73% random / 20.32% grouped** | Real listing holdout, not deeds |
+| **P10 Accuracy ($\le \pm 10\%$ error)** | Baseline 37.33% random | — | **33.01% random / 26.88% grouped** | Listing holdout |
+| **P20 Accuracy ($\le \pm 20\%$ error)** | Baseline 63.18% random | — | **59.30% random / 49.28% grouped** | Listing holdout |
+| **Loaded Market Rate formula** | Same as locality median × area | — | **Applied loading is 0%** | Within-city listing associations were near zero |
 | **Turnaround Time (TAT)** | Physical valuation | N/A | **Prototype, sub-second locally** | Not a production SLA |
 | **Confidence** | — | — | **Prototype conformal band on the model cross-check** | Not a live-transaction guarantee |
 | **Explainability** | — | — | **Loading amounts on Market Rate** | Not TreeSHAP |

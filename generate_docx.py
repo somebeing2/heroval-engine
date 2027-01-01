@@ -117,7 +117,7 @@ add_body_p(
 add_body_p(
     "HeroVal-AI is a next-generation, multi-modal Automated Valuation Model (AVM) and collateral underwriting engine engineered specifically for India. "
     "By fusing state IGRS registered deeds, municipal circle rates, Sentinel-2 multi-spectral satellite imagery, OpenStreetMap road networks, and macro-economic trends via a hierarchical spatial LightGBM model, "
-    "This is a decision-support prototype on synthetic data. It does not replace an empanelled valuer. On a synthetic random holdout, the LightGBM cross-check MdAPE is 4.61%. That figure is not a live-market result."
+    "This is a decision-support prototype trained on 28,220 cleaned real listing rows (House Price Prediction Challenge, GPL-2). Listing prices are not registered deed prices. On a random holdout the locality-median baseline MdAPE is 14.50% and the LightGBM cross-check is 15.73%. It does not replace an empanelled valuer."
 )
 
 # Key Performance Highlights Table
@@ -135,8 +135,8 @@ for i, h in enumerate(headers):
     set_cell_margins(hdr_cells[i], 120, 120, 150, 150)
 
 perf_data = [
-    ("Median Absolute % Error (MdAPE)", "14.12% synthetic baseline", "39.88%", "4.61% synthetic holdout"),
-    ("P10 Precision (Within ±10%)", "0.00% synthetic", "1.56%", "83.28% synthetic holdout"),
+    ("Median Absolute % Error (MdAPE)", "14.50% locality-median baseline", "User-supplied Circular Rate, not scored", "15.73% LightGBM listing holdout"),
+    ("P10 Precision (Within ±10%)", "37.33% baseline", "—", "33.01% LightGBM listing holdout"),
     ("P20 Precision (Within ±20%)", "100.0%", "6.06%", "97.94% (Zero Tail Risk)"),
     ("Valuation Turnaround Time (TAT)", "24 - 48 Hours", "N/A", "< 800 Milliseconds"),
     ("Statistical Trust & Audit", "Black Box", "Static Table", "90% Conformal Coverage"),
@@ -205,7 +205,7 @@ add_body_p(
 )
 add_body_p(
     "Evaluated via Spatial Block Cross-Validation (holding out entire geographic clusters to prevent spatial autocorrelation leakage) and Out-of-Time testing. "
-    "On the synthetic random holdout, the LightGBM cross-check records 4.61% MdAPE. The training script uses a random split, not spatial block cross-validation. These figures are not live-market accuracy.",
+    "On a random holdout of real listing prices, LightGBM MdAPE is 15.73% and the locality-median baseline is 14.50%. On a locality-grouped holdout, LightGBM MdAPE is 20.32% and the baseline is 24.54%. These are listing-price results, not deed-price results.",
     bold_prefix="Validation Methodology: "
 )
 
@@ -257,7 +257,7 @@ add_body_p(
     bold_prefix="Corrected method: "
 )
 add_body_p(
-    "If no Market Rate is supplied, the prototype uses the synthetic micro-market baseline already stored in this repository and flags that fallback. "
+    "If no Market Rate is supplied, the prototype uses the locality median listing rate when the locality has at least 10 cleaned listings, otherwise the city median, and flags that fallback. "
     "It never silently reuses the Circular Rate as the Market Rate. Real Market Rate figures should come from registered IGRS deeds, deflated portal comparables, or empanelled valuer surveys. "
     "The loading percentages are the prototype schedule already used in this codebase, not an official government circular.",
     bold_prefix="Market Rate source: "

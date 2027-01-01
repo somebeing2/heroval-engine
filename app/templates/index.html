@@ -326,11 +326,9 @@
       <span style="font-size: 0.8rem; font-weight: 700; color: #475569; display: flex; align-items: center; margin-right: 0.5rem;">
         ⚡ Instant Presets:
       </span>
-      <button class="preset-chip active" onclick="loadPreset('blr_whitefield_apt')">🏢 Bengaluru Whitefield 3BHK (STP Green)</button>
-      <button class="preset-chip" onclick="loadPreset('mum_bandra_comm')">🏬 Mumbai Bandra Retail (Commercial)</button>
-      <button class="preset-chip" onclick="loadPreset('ncr_dwarka_exp')">🏗️ Delhi-NCR Dwarka Exp. High-Rise</button>
-      <button class="preset-chip" onclick="loadPreset('jpr_vaishali_house')">🏡 Jaipur Vaishali Villa (Tier-2 Hero Sweetspot)</button>
-      <button class="preset-chip" onclick="loadPreset('high_risk_unapproved')">⚠️ Peripheral Unapproved (Red Flag Trigger)</button>
+      <button class="preset-chip active" onclick="loadPreset('blr_whitefield')">Bangalore Whitefield — desk candidate</button>
+      <button class="preset-chip" onclick="loadPreset('mum_thane_west')">Mumbai Thane West</button>
+      <button class="preset-chip" onclick="loadPreset('blr_ecity_under_construction')">Electronics City Phase 1 — refer</button>
     </div>
 
     <!-- Main Grid -->
@@ -350,14 +348,9 @@
               <div class="form-group">
                 <label for="city">City</label>
                 <select id="city" onchange="updateMicroMarkets()">
-                  <option value="Bengaluru">Bengaluru</option>
-                  <option value="Mumbai">Mumbai (MMR)</option>
-                  <option value="Delhi-NCR">Delhi-NCR</option>
+                  <option value="Bangalore">Bangalore</option>
+                  <option value="Mumbai">Mumbai</option>
                   <option value="Pune">Pune</option>
-                  <option value="Hyderabad">Hyderabad</option>
-                  <option value="Jaipur">Jaipur (Tier-2)</option>
-                  <option value="Coimbatore">Coimbatore (Tier-2)</option>
-                  <option value="Lucknow">Lucknow (Tier-2)</option>
                 </select>
               </div>
 
@@ -489,7 +482,7 @@
             <span class="tag">Empirical Test</span>
           </div>
           <p style="font-size: 0.78rem; color: #64748B; margin-bottom: 0.5rem;">
-            LightGBM cross-check on a synthetic random holdout. Not a live-market accuracy claim:
+            LightGBM cross-check on a holdout of real listing prices. Listing prices are not deed prices:
           </p>
           <table class="bench-table">
             <thead>
@@ -522,7 +515,7 @@
             </tbody>
           </table>
           <small style="display:block; margin-top: 0.5rem; color: #64748B; font-size: 0.7rem;">
-            These figures are from synthetic prototype data. They are not evidence against live AVMs or empanelled valuers.
+            These figures are from real listing prices, not registered deeds. They are not evidence against live AVMs or empanelled valuers.
           </small>
         </div>
       </div>
@@ -702,28 +695,19 @@
   <script>
     // Micro-market mappings
     const MARKETS = {
-      "Bengaluru": [
-        { id: "Bengaluru_Whitefield", name: "Whitefield IT Corridor" },
-        { id: "Bengaluru_Indiranagar", name: "Indiranagar Central" },
-        { id: "Bengaluru_Koramangala", name: "Koramangala Startup Hub" },
-        { id: "Bengaluru_ElectronicCity", name: "Electronic City South" },
-        { id: "Bengaluru_Hebbal", name: "Hebbal North Corridor" }
+      "Bangalore": [
+        { id: "Whitefield", name: "Whitefield (listing median)" },
+        { id: "Thanisandra", name: "Thanisandra (listing median)" },
+        { id: "Electronics City Phase 1", name: "Electronics City Phase 1 (listing median)" }
       ],
       "Mumbai": [
-        { id: "Mumbai_BandraWest", name: "Bandra West Coastal" },
-        { id: "Mumbai_AndheriEast", name: "Andheri East Commercial" },
-        { id: "Mumbai_ThaneWest", name: "Thane West High-Density" },
-        { id: "Mumbai_NaviMumbaiVashi", name: "Navi Mumbai Vashi" }
-      ],
-      "Delhi-NCR": [
-        { id: "NCR_GurugramDLF5", name: "Gurugram DLF Phase 5" },
-        { id: "NCR_DwarkaExpressway", name: "Dwarka Expressway Corridor" },
-        { id: "NCR_NoidaSector150", name: "Noida Sector 150 Green Zone" }
+        { id: "Thane West", name: "Thane West (listing median)" },
+        { id: "Kharghar", name: "Kharghar (listing median)" }
       ],
       "Pune": [
-        { id: "Pune_Hinjawadi", name: "Hinjawadi IT Park" },
-        { id: "Pune_Kothrud", name: "Kothrud Central" },
-        { id: "Pune_VimanNagar", name: "Viman Nagar Airport Hub" }
+        { id: "Baner", name: "Baner (listing median)" },
+        { id: "Hinjewadi", name: "Hinjewadi (listing median)" },
+        { id: "Kharadi", name: "Kharadi (listing median)" }
       ],
       "Hyderabad": [
         { id: "Hyderabad_Gachibowli", name: "Gachibowli Financial District" },
@@ -795,6 +779,9 @@
       document.getElementById("ndviVal").innerText = p.satellite_ndvi;
       document.getElementById("market_rate_sqft").value = "";
       document.getElementById("circle_rate_sqft").value = "";
+      window.presetReady = p.ready_to_move;
+      window.presetUnder = p.under_construction;
+      window.presetResale = p.resale;
       window.presetSatelliteRooftop = p.satellite_rooftop;
       window.presetSatelliteDensity = p.satellite_density;
 
@@ -808,6 +795,10 @@
       const payload = {
         city: document.getElementById("city").value,
         micro_market: document.getElementById("micro_market").value,
+        locality: document.getElementById("micro_market").value,
+        ready_to_move: window.presetReady ?? 1,
+        under_construction: window.presetUnder ?? 0,
+        resale: window.presetResale ?? 1,
         property_type: document.getElementById("property_type").value,
         carpet_sqft: parseFloat(document.getElementById("carpet_sqft").value),
         bhk: parseInt(document.getElementById("bhk").value),
