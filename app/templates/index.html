@@ -463,6 +463,19 @@
               </div>
             </div>
 
+            <div class="form-row">
+              <div class="form-group">
+                <label for="market_rate_sqft">Market Rate (₹ / sq.ft)</label>
+                <input type="number" id="market_rate_sqft" placeholder="Leave blank to use flagged prototype baseline" min="1" />
+                <small style="color: #64748B; font-size: 0.72rem;">Loadings are calculated on this Market Rate. Do not enter the Circular Rate here.</small>
+              </div>
+              <div class="form-group">
+                <label for="circle_rate_sqft">Circular Rate (₹ / sq.ft)</label>
+                <input type="number" id="circle_rate_sqft" placeholder="Leave blank for locality Circular Rate" min="1" />
+                <small style="color: #64748B; font-size: 0.72rem;">Statutory reference / floor only. Loadings are not applied to this rate.</small>
+              </div>
+            </div>
+
             <button type="submit" class="btn-submit" id="submitBtn">
               <span>⚡ Compute Fair Valuation & Underwriting Risk</span>
             </button>
@@ -520,12 +533,13 @@
         <!-- Primary Valuation Hero -->
         <div class="val-hero">
           <div class="val-main">
-            <div class="lbl">Predicted Fair Market Value (FMV)</div>
+            <div class="lbl">Loaded Market Valuation (FMV)</div>
             <div class="price" id="resFmv">₹1.44 Cr</div>
             <div class="subprice" id="resRateSqft">₹10,140 / sq.ft</div>
             <div style="font-size: 0.78rem; color: #CBD5E1; margin-top: 0.4rem;" id="resCompCircle">
-              Circle Rate: ₹5,800/sq.ft (1.75x Market Multiplier)
+              Loadings calculated on Market Rate. Circular Rate is the statutory reference.
             </div>
+            <div style="font-size: 0.75rem; color: #FBBF24; margin-top: 0.35rem;" id="resMarketNote"></div>
           </div>
           <div class="val-stats">
             <div class="stat-item">
@@ -537,12 +551,12 @@
               <div class="v" id="resFsv" style="color: #F87171;">₹1.04 Cr</div>
             </div>
             <div class="stat-item">
-              <div class="k">Govt Circle Value</div>
+              <div class="k">Govt Circular Value</div>
               <div class="v" id="resCircleVal">₹82.36 L</div>
             </div>
             <div class="stat-item">
-              <div class="k">Inference Latency</div>
-              <div class="v" style="color: #34D399;">18 ms</div>
+              <div class="k">ML Cross-Check</div>
+              <div class="v" id="resModelVal">₹1.42 Cr</div>
             </div>
           </div>
         </div>
@@ -551,8 +565,8 @@
         <div class="conformal-box">
           <div class="conformal-header">
             <div>
-              <span style="font-size: 0.85rem; font-weight: 700; color: #1E293B;">🛡️ Statistically Calibrated Confidence Interval</span>
-              <span style="font-size: 0.72rem; color: #64748B; margin-left: 0.5rem;">(90% Inductive Conformal Prediction)</span>
+              <span style="font-size: 0.85rem; font-weight: 700; color: #1E293B;">ML cross-check confidence interval</span>
+              <span style="font-size: 0.72rem; color: #64748B; margin-left: 0.5rem;">(90% Inductive Conformal Prediction on the LightGBM estimate, not the loading formula)</span>
             </div>
             <span id="resConfScoreBadge" style="background: #10B981; color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 700;">
               Confidence: 92/100
@@ -592,6 +606,29 @@
           </div>
         </div>
 
+        <!-- Loading breakdown on Market Rate -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Loadings calculated on Market Rate</h2>
+            <span class="tag">Jury clarification</span>
+          </div>
+          <p style="font-size: 0.78rem; color: #64748B; margin-bottom: 0.75rem;" id="loadingIntro">
+            Each loading rupee amount equals loading % × Market Rate × area. Circular Rate × area is shown separately and does not receive these loadings.
+          </p>
+          <table class="shap-table" id="loadingTable">
+            <thead>
+              <tr>
+                <th>Loading</th>
+                <th>Percent</th>
+                <th>Amount on Market Rate</th>
+                <th>Base</th>
+              </tr>
+            </thead>
+            <tbody id="loadingBody"></tbody>
+          </table>
+          <p style="font-size: 0.75rem; color: #64748B; margin-top: 0.75rem;" id="loadingCompare"></p>
+        </div>
+
         <!-- Explainability: SHAP Waterfall Decomposition -->
         <div class="card">
           <div class="card-header">
@@ -599,7 +636,7 @@
             <span class="tag">Rupee-Value Decomposition</span>
           </div>
           <p style="font-size: 0.78rem; color: #64748B; margin-bottom: 0.75rem;">
-            Auditable breakdown explaining exactly how each property attribute impacts the final valuation in ₹ Lakhs:
+            Auditable breakdown of the loaded Market Rate valuation in ₹ Lakhs:
           </p>
           <table class="shap-table" id="shapTable">
             <thead>
@@ -756,6 +793,10 @@
       document.getElementById("flood_hazard_score").value = p.flood_hazard_score;
       document.getElementById("satellite_ndvi").value = p.satellite_ndvi;
       document.getElementById("ndviVal").innerText = p.satellite_ndvi;
+      document.getElementById("market_rate_sqft").value = "";
+      document.getElementById("circle_rate_sqft").value = "";
+      window.presetSatelliteRooftop = p.satellite_rooftop;
+      window.presetSatelliteDensity = p.satellite_density;
 
       runValuation();
     }
@@ -778,8 +819,14 @@
         amenities_score: parseInt(document.getElementById("amenities_score").value),
         rera_approved: parseInt(document.getElementById("rera_approved").value),
         satellite_ndvi: parseFloat(document.getElementById("satellite_ndvi").value),
+        satellite_rooftop: window.presetSatelliteRooftop || 5,
+        satellite_density: window.presetSatelliteDensity || 0.68,
         flood_hazard_score: parseInt(document.getElementById("flood_hazard_score").value)
       };
+      const marketRate = document.getElementById("market_rate_sqft").value;
+      const circleRate = document.getElementById("circle_rate_sqft").value;
+      if (marketRate) payload.market_rate_sqft = parseFloat(marketRate);
+      if (circleRate) payload.circle_rate_sqft = parseFloat(circleRate);
 
       try {
         const res = await fetch("/api/v1/valuate", {
@@ -816,7 +863,14 @@
       document.getElementById("resRealizable").innerText = formatLakhsCr(v.realizable_value_lakhs);
       document.getElementById("resFsv").innerText = formatLakhsCr(v.forced_sale_value_lakhs);
       document.getElementById("resCircleVal").innerText = formatLakhsCr(v.government_circle_value_lakhs);
-      document.getElementById("resCompCircle").innerText = `Govt Circle Rate Baseline: ${formatLakhsCr(v.government_circle_value_lakhs)} (${v.market_to_circle_ratio}x Market Disparity)`;
+      document.getElementById("resModelVal").innerText = formatLakhsCr(v.model_estimated_value_lakhs);
+      document.getElementById("resCompCircle").innerText = `Market Rate ₹${Number(v.market_rate_sqft).toLocaleString("en-IN")}/sq.ft · Circular Rate ₹${Number(v.circular_rate_sqft).toLocaleString("en-IN")}/sq.ft · ${v.market_to_circle_ratio}x`;
+      const notes = [];
+      if (v.market_rate_fallback_used) notes.push(v.market_rate_note);
+      if (v.statutory_floor_applied) {
+        notes.push(`Circular Rate floor applied: loaded Market Valuation ${formatLakhsCr(v.loaded_market_value_lakhs)} was below Circular Value ${formatLakhsCr(v.government_circle_value_lakhs)}, so the reported FMV was raised to the Circular floor.`);
+      }
+      document.getElementById("resMarketNote").innerText = notes.join(" ");
 
       // Conformal Range
       document.getElementById("confLowerLabel").innerText = formatLakhsCr(c.lower_bound_lakhs);
@@ -841,6 +895,24 @@
       } else {
         flagsDiv.innerHTML = "<span style='color: #059669;'>✓ Zero Risk Anomalies Detected (Clean Collateral Profile)</span>";
       }
+
+      const loadingBody = document.getElementById("loadingBody");
+      loadingBody.innerHTML = "";
+      (data.loading_breakdown.loadings || []).forEach(item => {
+        const tr = document.createElement("tr");
+        const sign = item.amount_lakhs >= 0 ? "+" : "";
+        tr.innerHTML = `
+          <td style="font-weight: 600;">${item.factor}</td>
+          <td>${(item.loading_pct * 100).toFixed(2)}%</td>
+          <td>${sign}₹${item.amount_lakhs.toFixed(2)} L</td>
+          <td>Market Rate</td>
+        `;
+        loadingBody.appendChild(tr);
+      });
+      document.getElementById("loadingCompare").innerText =
+        `Unloaded market value ${formatLakhsCr(v.unloaded_market_value_lakhs)}. ` +
+        `If the same loadings were wrongly applied to the Circular Rate, the figure would be ${formatLakhsCr(v.incorrect_circular_loaded_value_lakhs)}. ` +
+        `Circular value without loadings: ${formatLakhsCr(v.government_circle_value_lakhs)}.`;
 
       // SHAP Waterfall
       const tbody = document.getElementById("shapBody");

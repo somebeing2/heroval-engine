@@ -135,9 +135,10 @@ Indian real estate data is notorious for being fragmented across disparate state
 1. **State Registration & Stamp Department Deeds (IGRS):**
    * Ingests actual registered deed sale prices from state portals: *Kaveri 2.0* (Karnataka), *IGR Maharashtra*, *Bhulekh / IGRSUP* (Uttar Pradesh), *DORIS* (Delhi), *Meebhoomi* (Andhra Pradesh), and *IGR Rajasthan*.
    * Captures true legal consideration, stamp duty paid, and recorded carpet/built-up area.
-2. **Government Circle Rates (Guidance Values / Ready Reckoner):**
+2. **Government Circle Rates (Guidance Values / Ready Reckoner / Circular Rate):**
    * Ingests survey-number and ward-level minimum government values.
-   * Acts as a non-breachable statutory valuation floor.
+   * Acts as a non-breachable statutory valuation floor and stamp-duty style comparison.
+   * Property loadings are **not** calculated on the Circular Rate.
 3. **RERA Project Master Records:**
    * Validates project sanction dates, carpet area disclosure ratios (rera carpet vs super built-up), litigation status, and escrow account health.
 4. **Portal Listings with Asking-Price Deflation:**
@@ -220,6 +221,29 @@ Traditional AVMs rely on flat ordinary least squares (OLS) hedonic regression or
         |  - Green / Amber / Red Channel Credit Routing for Hero Housing Finance            |
         +-----------------------------------------------------------------------------------+
 ```
+
+### 3.0 Loaded Market Rate valuation (jury clarification)
+
+The jury observed that submissions used the Circular Rate for valuation, while loadings are supposed to be calculated on the Market Rate. The official Problem Statement text is not stored in this repository, so the implementation follows that jury instruction and flags the assumptions below.
+
+**Reported valuation**
+
+```
+Unloaded Market Value = Market Rate × carpet area
+Loading amount_i      = loading_percent_i × Market Rate × carpet area
+Loaded Market Value   = Unloaded Market Value + sum(Loading amount_i)
+Reported FMV          = max(Loaded Market Value, Circular Rate × carpet area)
+```
+
+**What each rate is used for**
+
+* **Market Rate:** locality prevailing rate before property loadings. Preferred source is a caller-supplied `market_rate_sqft`. If it is missing, the prototype uses the synthetic micro-market baseline already in this repo and flags the fallback. The Circular Rate is never used as a silent Market Rate substitute.
+* **Circular Rate:** statutory / stamp-duty reference and valuation floor. Circular Value = Circular Rate × area, with no property loadings.
+* **LightGBM estimate:** retained as a model cross-check. The conformal interval is calibrated on that model, not on the loading formula.
+
+**Where real Market Rate figures would come from:** registered sale deeds on state IGRS portals, deflated portal comparables, and empanelled valuer surveys. The `base_sqft` figures in this prototype are synthetic placeholders, not live market quotes.
+
+**Prototype loading schedule** (already used in this codebase; not an official circular): property type, road/frontage, metro proximity, age, amenities, RERA/title, satellite view/environment, floor rise. Corner-plot, parking, and explicit view fields are not in the current inputs.
 
 ### 3.1 Mathematical Formulation of the Engine
 
@@ -520,7 +544,7 @@ A production-grade, end-to-end working prototype of HeroVal-AI has been built, t
 1. `GET /api/v1/health`: Returns service health, model architecture, and validated benchmark accuracy metrics.
 2. `GET /api/v1/presets`: Returns curated Indian test properties across Tier-1, Tier-2, and risk-flagged categories.
 3. `POST /api/v1/valuate`: Executes multi-modal property valuation and returns:
-   * Fair Market Value, Realizable Value, Forced Sale Value, Circle Value.
+   * Loaded Market Valuation (FMV), Realizable Value, Forced Sale Value, Circular Value, Market Rate source, and the loading breakdown calculated on Market Rate.
    * Conformal 90% Confidence Interval and Confidence Score.
    * Rupee-value TreeSHAP explainability breakdown.
    * Hero Housing Underwriting Action (Green STP, Amber Desktop, Red Physical Trigger) with recommended LTV and risk flags.
@@ -549,7 +573,7 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/valuate \
     "rera_approved": 1
   }'
 ```
-* **Output:** FMV = **₹142.25 Lakhs**, 90% Conformal Band = **[₹124.81L, ₹159.68L]**, Decision = **GREEN CHANNEL (AUTO-APPROVE STP)**, Max LTV = **85%**, TAT = **< 2 hours**.
+* **Output:** Loaded Market Valuation = **₹159.69 Lakhs** using the flagged prototype Market Rate baseline of ₹8,200/sq.ft and the preset rooftop grade 5. Circular Value remains **₹82.36 Lakhs** with no loadings. The LightGBM cross-check remains about **₹141.96 Lakhs**. Decision = **GREEN CHANNEL (AUTO-APPROVE STP)**. These rupee figures use the synthetic prototype baselines in this repository. If Market Rate is left blank, the UI flags the prototype fallback.
 
 #### Test Case 2: Peripheral Unapproved Plot with Narrow Road (Red Channel Trigger)
 ```bash

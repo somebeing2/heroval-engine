@@ -1,3 +1,4 @@
+import os
 import docx
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -244,5 +245,21 @@ add_body_p(
     bold_prefix="Financial ROI: "
 )
 
-doc.save("/home/user/HeroVal_AI_Fintech_Challenge_Submission.docx")
-print("DOCX successfully generated at /home/user/HeroVal_AI_Fintech_Challenge_Submission.docx")
+add_heading_1("7. Jury clarification: loadings on Market Rate")
+add_body_p(
+    "The jury observed that Circular Rate had been used for valuation, while loadings are supposed to be calculated on the Market Rate. "
+    "The reported Fair Market Value is now Market Rate x area x (1 + sum of property loadings). "
+    "Each loading rupee amount equals loading percent x Market Rate x area. "
+    "Circular Rate x area remains the statutory reference and floor, and does not receive these loadings.",
+    bold_prefix="Corrected method: "
+)
+add_body_p(
+    "If no Market Rate is supplied, the prototype uses the synthetic micro-market baseline already stored in this repository and flags that fallback. "
+    "It never silently reuses the Circular Rate as the Market Rate. Real Market Rate figures should come from registered IGRS deeds, deflated portal comparables, or empanelled valuer surveys. "
+    "The loading percentages are the prototype schedule already used in this codebase, not an official government circular.",
+    bold_prefix="Market Rate source: "
+)
+
+out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "HeroVal_AI_Fintech_Challenge_Submission.docx")
+doc.save(out_path)
+print(f"DOCX successfully generated at {out_path}")

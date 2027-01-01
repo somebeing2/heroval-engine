@@ -6,12 +6,19 @@ from typing import Optional, Dict, Any, List
 import json
 import os
 
-from engine import HeroValEngine
+try:
+    from engine import HeroValEngine
+    from loadings import MarketRateUnavailableError
+except ImportError:
+    from app.engine import HeroValEngine
+    from app.loadings import MarketRateUnavailableError
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 app = FastAPI(
     title="HeroVal-AI: Digital Property Valuation & Underwriting Engine",
-    description="Production-grade AI/ML Automated Valuation Model (AVM) for Hero Housing Finance Limited",
-    version="1.0.0"
+    description="Production-grade AI/ML Automated Valuation Model (AVM) for Hero Housing Finance Limited. Loadings are calculated on Market Rate; Circular Rate is a statutory reference.",
+    version="1.1.0"
 )
 
 app.add_middleware(
@@ -26,10 +33,10 @@ app.add_middleware(
 engine = HeroValEngine()
 
 # Load sample properties and benchmark info
-with open("/home/user/heroval-engine/models/sample_properties.json", "r") as f:
+with open(os.path.join(REPO_ROOT, "models", "sample_properties.json"), "r") as f:
     sample_properties = json.load(f)
 
-with open("/home/user/heroval-engine/models/conformal_calib.json", "r") as f:
+with open(os.path.join(REPO_ROOT, "models", "conformal_calib.json"), "r") as f:
     conformal_meta = json.load(f)
 
 class ValuationRequest(BaseModel):
@@ -52,6 +59,7 @@ class ValuationRequest(BaseModel):
     lat: Optional[float] = None
     lon: Optional[float] = None
     circle_rate_sqft: Optional[float] = None
+    market_rate_sqft: Optional[float] = None
 
 @app.get("/api/v1/health")
 def health():
@@ -190,11 +198,13 @@ def valuate_property(req: ValuationRequest):
         data = req.model_dump() if hasattr(req, "model_dump") else req.dict()
         result = engine.valuate(data)
         return result
+    except MarketRateUnavailableError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/", response_class=HTMLResponse)
 def serve_ui():
-    with open("/home/user/heroval-engine/app/templates/index.html", "r") as f:
+    with open(os.path.join(REPO_ROOT, "app", "templates", "index.html"), "r") as f:
         return f.read()
 

@@ -64,8 +64,9 @@ def test_02_model_inference_and_latency(engine):
     
     assert elapsed_ms < 500.0, f"Inference took {elapsed_ms:.2f}ms, expected sub-second (< 500ms)"
     fmv = res["valuation_output"]["fair_market_value_lakhs"]
-    assert 120.0 <= fmv <= 170.0, f"Predicted FMV ₹{fmv}L out of expected range for Whitefield 1420 sqft"
+    assert 120.0 <= fmv <= 180.0, f"Loaded Market Valuation ₹{fmv}L out of expected range for Whitefield 1420 sqft"
     assert res["valuation_output"]["rate_per_sqft_inr"] > 8000
+    assert res["valuation_output"]["valuation_method"] == "loaded_market_rate"
 
 # TEST 3: Conformal Prediction Bounds & Statistical Coverage Guarantee
 def test_03_conformal_prediction_bounds(engine):
@@ -90,10 +91,13 @@ def test_03_conformal_prediction_bounds(engine):
     
     lower = conf["lower_bound_lakhs"]
     upper = conf["upper_bound_lakhs"]
-    fmv = val["fair_market_value_lakhs"]
+    model_fmv = val["model_estimated_value_lakhs"]
+    loaded_fmv = val["fair_market_value_lakhs"]
     
     assert lower > 0, "Lower bound must be strictly positive"
-    assert lower < fmv < upper, f"Conformal bounds violation: {lower} < {fmv} < {upper}"
+    assert lower < model_fmv < upper, f"Conformal bounds violation: {lower} < {model_fmv} < {upper}"
+    assert loaded_fmv > 0
+    assert conf["interval_applies_to"] == "model_estimated_value_lakhs"
     assert conf["margin_error_pct"] > 0
     assert "90%" in conf["coverage_guarantee"]
 
@@ -150,11 +154,12 @@ def test_05_treeshap_explainability_waterfall(engine):
     assert len(waterfall) >= 7, "Expected at least 7 explainability factors"
     factors = {item["factor"]: item["impact_lakhs"] for item in waterfall}
     
-    assert "Base Micro-Market Benchmark" in factors
-    assert "Road Width & Right of Way" in factors
-    assert "Building Age & Depreciation" in factors
-    assert "RERA Title & Regulatory Clearances" in factors
-    assert factors["Building Age & Depreciation"] <= 0
+    assert "Unloaded Market Rate Base" in factors
+    assert "Road Width / Frontage" in factors
+    assert "Building Age / Depreciation" in factors
+    assert "RERA / Title" in factors
+    assert factors["Building Age / Depreciation"] <= 0
+    assert res["loading_breakdown"]["loading_base"] == "market_rate"
 
 # TEST 6: Hero Housing Credit Decision Engine (Green STP vs Red Trigger)
 def test_06_hero_housing_credit_decision_engine(engine):
@@ -197,3 +202,76 @@ def test_07_api_endpoints_and_serialization(api_client):
     assert "valuation_output" in data
     assert "conformal_confidence" in data
     assert "lender_underwriting_decision" in data
+    assert "loading_breakdown" in data
+    assert data["valuation_output"]["valuation_method"] == "loaded_market_rate"
+
+
+WHITEFIELD = {
+    "city": "Bengaluru",
+    "micro_market": "Bengaluru_Whitefield",
+    "property_type": "Apartment",
+    "carpet_sqft": 1420,
+    "bhk": 3,
+    "floor": 7,
+    "total_floors": 16,
+    "age_years": 2.5,
+    "road_width_ft": 50,
+    "dist_metro_km": 0.8,
+    "amenities_score": 9,
+    "rera_approved": 1,
+    "satellite_ndvi": 0.42,
+    "satellite_density": 0.68,
+    "satellite_rooftop": 5,
+    "flood_hazard_score": 1,
+}
+
+
+def test_08_loadings_are_calculated_on_market_rate_not_circular_rate(engine):
+    """Loadings must scale with Market Rate. Changing Circular Rate must not change loading amounts."""
+    base = engine.valuate(WHITEFIELD)
+    higher_market = dict(WHITEFIELD)
+    higher_market["market_rate_sqft"] = 10000
+    higher = engine.valuate(higher_market)
+
+    changed_circle = dict(WHITEFIELD)
+    changed_circle["circle_rate_sqft"] = 4000
+    circle_changed = engine.valuate(changed_circle)
+
+    assert base["loading_breakdown"]["loading_base"] == "market_rate"
+    assert higher["valuation_output"]["total_loading_lakhs"] > base["valuation_output"]["total_loading_lakhs"]
+    assert circle_changed["valuation_output"]["total_loading_lakhs"] == base["valuation_output"]["total_loading_lakhs"]
+    assert circle_changed["valuation_output"]["fair_market_value_lakhs"] == base["valuation_output"]["fair_market_value_lakhs"]
+    assert circle_changed["valuation_output"]["government_circle_value_lakhs"] != base["valuation_output"]["government_circle_value_lakhs"]
+
+    amenities = next(item for item in higher["loading_breakdown"]["loadings"] if item["key"] == "amenities")
+    expected = round((0.10 * 10000 * 1420) / 100000.0, 2)
+    assert amenities["amount_lakhs"] == expected
+    assert amenities["calculated_on"] == "market_rate"
+
+
+def test_09_missing_market_rate_uses_flagged_fallback_not_circular_rate(engine):
+    res = engine.valuate(WHITEFIELD)
+    val = res["valuation_output"]
+    assert val["market_rate_fallback_used"] is True
+    assert val["market_rate_source"] == "prototype_micro_market_baseline"
+    assert val["market_rate_sqft"] == 8200
+    assert val["market_rate_sqft"] != val["circular_rate_sqft"]
+    assert "FLAGGED FALLBACK" in val["market_rate_note"]
+    assert val["circular_value_includes_loadings"] is False
+    assert val["government_circle_value_lakhs"] == round((5800 * 1420) / 100000.0, 2)
+
+
+def test_10_circular_rate_is_not_a_silent_market_rate_substitute():
+    from loadings import MarketRateUnavailableError, resolve_market_rate
+
+    with pytest.raises(MarketRateUnavailableError):
+        resolve_market_rate({"circle_rate_sqft": 5800}, {"circle_rate": 5800})
+
+
+def test_11_incorrect_circular_loading_is_only_a_labelled_comparison(engine):
+    res = engine.valuate(WHITEFIELD)
+    val = res["valuation_output"]
+    assert val["incorrect_circular_loaded_value_lakhs"] < val["loaded_market_value_lakhs"]
+    assert val["fair_market_value_lakhs"] == val["loaded_market_value_lakhs"]
+    assert val["fair_market_value_lakhs"] != val["incorrect_circular_loaded_value_lakhs"]
+    assert "Market Rate" in val["relationship"]

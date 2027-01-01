@@ -1,13 +1,14 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
-import json
-import joblib
 import os
+import sys
 import h3
 import folium
 from streamlit_folium import st_folium
 import plotly.express as px
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "app"))
+from engine import HeroValEngine
 
 # Page Configuration
 st.set_page_config(
@@ -56,27 +57,19 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Load Model & Calibration Cache
+# Load valuation engine
 @st.cache_resource
 def load_engine_resources():
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    model_path = os.path.join(base_dir, "models", "heroval_lightgbm.pkl")
-    calib_path = os.path.join(base_dir, "models", "conformal_calib.json")
-    
-    if not os.path.exists(model_path):
-        model_path = "/home/user/heroval-engine/models/heroval_lightgbm.pkl"
-        calib_path = "/home/user/heroval-engine/models/conformal_calib.json"
-        
-    model = joblib.load(model_path)
-    with open(calib_path, "r") as f:
-        calib = json.load(f)
-        
-    return model, calib
+    return HeroValEngine(
+        model_path=os.path.join(base_dir, "models", "heroval_lightgbm.pkl"),
+        calib_path=os.path.join(base_dir, "models", "conformal_calib.json"),
+    )
 
-model, calib_meta = load_engine_resources()
-micro_markets = calib_meta["micro_markets"]
-q_90_rel = calib_meta["q_90_rel"]
-benchmarks = calib_meta["benchmark_summary"]
+engine = load_engine_resources()
+micro_markets = engine.micro_markets
+q_90_rel = engine.q_90_rel
+benchmarks = engine.calib_data["benchmark_summary"]
 
 def format_inr(lakhs):
     if lakhs >= 100:
@@ -183,6 +176,18 @@ with col_s4:
 
 satellite_ndvi = st.sidebar.slider("Satellite NDVI Greenery Index", 0.05, 0.75, float(p_defaults["satellite_ndvi"]), step=0.01)
 
+st.sidebar.markdown("---")
+st.sidebar.header("Market Rate and Circular Rate")
+st.sidebar.caption("Loadings are calculated on the Market Rate. The Circular Rate is a statutory reference and is never used as a silent Market Rate substitute.")
+use_custom_market = st.sidebar.checkbox("Supply a Market Rate", value=False)
+market_rate_sqft = None
+if use_custom_market:
+    market_rate_sqft = st.sidebar.number_input("Market Rate (₹ / sq.ft)", min_value=1.0, value=float(micro_markets[sel_mm]["base_sqft"]), step=100.0)
+use_custom_circle = st.sidebar.checkbox("Override Circular Rate", value=False)
+circle_rate_sqft = None
+if use_custom_circle:
+    circle_rate_sqft = st.sidebar.number_input("Circular Rate (₹ / sq.ft)", min_value=1.0, value=float(micro_markets[sel_mm]["circle_rate"]), step=100.0)
+
 # Computation Engine
 minfo = micro_markets[sel_mm]
 lat, lon = minfo["lat"], minfo["lon"]
@@ -191,12 +196,9 @@ try:
 except Exception:
     h3_idx = "8860145a33fffff"
 
-circle_rate_sqft = float(minfo["circle_rate"])
-h3_comp_median = float(minfo["base_sqft"])
-circle_to_comp = circle_rate_sqft / h3_comp_median
-
-row_dict = {
+payload = {
     "city": sel_city,
+    "micro_market": sel_mm,
     "property_type": sel_prop_type,
     "carpet_sqft": float(carpet_sqft),
     "bhk": int(bhk),
@@ -207,50 +209,32 @@ row_dict = {
     "dist_metro_km": float(dist_metro_km),
     "amenities_score": int(amenities_score),
     "rera_approved": int(rera_val),
-    "circle_rate_sqft": circle_rate_sqft,
     "satellite_ndvi": float(satellite_ndvi),
     "satellite_density": 0.65,
     "satellite_rooftop": 4,
     "flood_hazard_score": int(flood_score),
-    "h3_comp_median_sqft": h3_comp_median,
-    "circle_to_comp_ratio": circle_to_comp,
     "lat": lat,
-    "lon": lon
+    "lon": lon,
 }
+if market_rate_sqft:
+    payload["market_rate_sqft"] = float(market_rate_sqft)
+if circle_rate_sqft:
+    payload["circle_rate_sqft"] = float(circle_rate_sqft)
 
-df_in = pd.DataFrame([row_dict])
-df_in["city"] = df_in["city"].astype("category")
-df_in["property_type"] = df_in["property_type"].astype("category")
-
-# Predict
-pred_lakhs = float(model.predict(df_in)[0])
-pred_inr = pred_lakhs * 100000.0
-rate_sqft = pred_inr / carpet_sqft if carpet_sqft > 0 else 0
-
-# Conformal Bounds
-conf_lower_lakhs = max(pred_lakhs * (1 - q_90_rel), (circle_rate_sqft * carpet_sqft) / 100000.0 * 0.95)
-conf_upper_lakhs = pred_lakhs * (1 + q_90_rel)
-
-# Mortgage Metrics
-realizable_val_lakhs = pred_lakhs * 0.88
-distressed_fsv_lakhs = pred_lakhs * 0.72
-circle_val_lakhs = (circle_rate_sqft * carpet_sqft) / 100000.0
-
-# Confidence Score & Risk Flags
-conf_score = 92.0
-if rera_val == 0: conf_score -= 18.0
-if road_width_ft < 25: conf_score -= 10.0
-if flood_score >= 3: conf_score -= 12.0
-if age_years > 15: conf_score -= 8.0
-if circle_rate_sqft / rate_sqft < 0.40: conf_score -= 6.0
-conf_score = max(min(round(conf_score, 1), 98.0), 45.0)
-
-risk_flags = []
-if rera_val == 0: risk_flags.append("Non-RERA / Unapproved Gram Panchayat Layout (-18% discount applied)")
-if road_width_ft < 20: risk_flags.append(f"Sub-standard Access Road ({road_width_ft} ft < 20 ft threshold)")
-if flood_score >= 3: risk_flags.append(f"Elevated Flood Inundation Hazard (Score: {flood_score}/5)")
-if circle_val_lakhs / pred_lakhs < 0.45: risk_flags.append("High Registry-to-Market Disparity (Potential cash component)")
-if age_years > 20: risk_flags.append(f"Aging Structure ({age_years} yrs - residual economic life reduced)")
+result = engine.valuate(payload)
+valuation = result["valuation_output"]
+pred_lakhs = valuation["fair_market_value_lakhs"]
+rate_sqft = valuation["rate_per_sqft_inr"]
+realizable_val_lakhs = valuation["realizable_value_lakhs"]
+distressed_fsv_lakhs = valuation["forced_sale_value_lakhs"]
+circle_val_lakhs = valuation["government_circle_value_lakhs"]
+circle_rate_sqft = valuation["circular_rate_sqft"]
+conf = result["conformal_confidence"]
+conf_lower_lakhs = conf["lower_bound_lakhs"]
+conf_upper_lakhs = conf["upper_bound_lakhs"]
+conf_score = conf["confidence_score"]
+risk_flags = result["lender_underwriting_decision"]["risk_flags"]
+decision = result["lender_underwriting_decision"]
 
 # Main Layout Tabs
 tab1, tab2, tab3, tab4 = st.tabs([
@@ -263,13 +247,29 @@ tab1, tab2, tab3, tab4 = st.tabs([
 with tab1:
     col_v1, col_v2, col_v3, col_v4 = st.columns(4)
     with col_v1:
-        st.metric("Fair Market Value (FMV)", format_inr(pred_lakhs), f"₹{rate_sqft:,.0f} / sq.ft")
+        st.metric("Loaded Market Valuation (FMV)", format_inr(pred_lakhs), f"₹{rate_sqft:,.0f} / sq.ft")
     with col_v2:
         st.metric("Realizable Value (90d)", format_inr(realizable_val_lakhs), "88% of FMV")
     with col_v3:
         st.metric("Forced Sale Value (FSV)", format_inr(distressed_fsv_lakhs), "72% Recovery Baseline")
     with col_v4:
-        st.metric("Govt Circle Value", format_inr(circle_val_lakhs), f"₹{circle_rate_sqft:,.0f} / sq.ft")
+        st.metric("Govt Circular Value", format_inr(circle_val_lakhs), f"₹{circle_rate_sqft:,.0f} / sq.ft, no loadings")
+
+    st.caption(valuation["relationship"])
+    if valuation["market_rate_fallback_used"]:
+        st.warning(valuation["market_rate_note"])
+    else:
+        st.info(valuation["market_rate_note"])
+    st.write(
+        f"Market Rate: ₹{valuation['market_rate_sqft']:,.0f}/sq.ft · "
+        f"Unloaded market value: {format_inr(valuation['unloaded_market_value_lakhs'])} · "
+        f"Loadings on Market Rate: {format_inr(valuation['total_loading_lakhs'])} · "
+        f"ML cross-check: {format_inr(valuation['model_estimated_value_lakhs'])}"
+    )
+    st.write(
+        f"If the same loadings were wrongly applied to the Circular Rate, the figure would be "
+        f"{format_inr(valuation['incorrect_circular_loaded_value_lakhs'])}."
+    )
 
     st.markdown("---")
 
@@ -316,31 +316,34 @@ with tab1:
         st.success("✅ **Zero Risk Anomalies Detected** — Clean collateral profile.")
 
 with tab2:
-    st.subheader("🔍 Explainable AI: Feature Value Attribution (TreeSHAP Waterfall)")
-    st.write("Deconstructs the exact Rupee contribution (in ₹ Lakhs) of every property and micro-market attribute:")
+    st.subheader("Loadings calculated on Market Rate")
+    st.write(result["loading_breakdown"]["schedule_note"])
+    loading_df = pd.DataFrame([
+        {
+            "Loading": item["factor"],
+            "Percent": f"{item['loading_pct'] * 100:.2f}%",
+            "Amount on Market Rate (₹ Lakhs)": item["amount_lakhs"],
+            "Calculated on": "Market Rate",
+            "Detail": item["description"],
+        }
+        for item in result["loading_breakdown"]["loadings"]
+    ])
+    st.dataframe(loading_df, use_container_width=True)
 
-    base_lakhs = (carpet_sqft * minfo["base_sqft"]) / 100000.0
-    road_impact = round(base_lakhs * ((road_width_ft - 30) * 0.0035), 2)
-    metro_impact = round(base_lakhs * (0.18 * np.exp(-0.45 * dist_metro_km)), 2)
-    age_impact = round(-base_lakhs * min(0.28, age_years * 0.012), 2)
-    amenities_impact = round(base_lakhs * ((amenities_score - 5) * 0.025), 2)
-    rera_impact = round(-base_lakhs * 0.18 if rera_val == 0 else base_lakhs * 0.02, 2)
-    satellite_impact = round(base_lakhs * ((satellite_ndvi - 0.3) * 0.08 - (flood_score - 1) * 0.035), 2)
-    residual_impact = round(pred_lakhs - (base_lakhs + road_impact + metro_impact + age_impact + amenities_impact + rera_impact + satellite_impact), 2)
+    st.subheader("Explainable valuation waterfall")
+    st.write("Each loading amount is loading % × Market Rate × area. Circular Rate is not the loading base.")
 
     shap_df = pd.DataFrame([
-        {"Factor": "1. Micro-Market Baseline", "Impact (₹ Lakhs)": round(base_lakhs, 2), "Description": f"Base rate for {sel_mm} at ₹{minfo['base_sqft']:,}/sqft"},
-        {"Factor": "2. Road Width (Right-of-Way)", "Impact (₹ Lakhs)": road_impact, "Description": f"{road_width_ft} ft access multiplier"},
-        {"Factor": "3. Metro Proximity", "Impact (₹ Lakhs)": metro_impact, "Description": f"{dist_metro_km} km to nearest rapid transit"},
-        {"Factor": "4. Building Age Depreciation", "Impact (₹ Lakhs)": age_impact, "Description": f"{age_years} years wear & tear"},
-        {"Factor": "5. Amenities & Security", "Impact (₹ Lakhs)": amenities_impact, "Description": f"Rating {amenities_score}/10"},
-        {"Factor": "6. RERA Title Clearances", "Impact (₹ Lakhs)": rera_impact, "Description": "Approved clear title" if rera_val==1 else "Unapproved layout penalty"},
-        {"Factor": "7. Satellite & Environmental", "Impact (₹ Lakhs)": satellite_impact, "Description": f"NDVI {satellite_ndvi:.2f}, Flood Zone {flood_score}/5"},
-        {"Factor": "8. Floor Rise & Structure", "Impact (₹ Lakhs)": residual_impact, "Description": f"{sel_prop_type} on floor {floor} of {total_floors}"}
+        {
+            "Factor": item["factor"],
+            "Impact (₹ Lakhs)": item["impact_lakhs"],
+            "Description": item["description"],
+        }
+        for item in result["explainability_waterfall"]
     ])
 
     st.dataframe(shap_df, use_container_width=True)
-    shap_chart_df = shap_df[shap_df["Factor"] != "1. Micro-Market Baseline"].copy()
+    shap_chart_df = shap_df[shap_df["Factor"] != "Unloaded Market Rate Base"].copy()
     fig = px.bar(
         shap_chart_df, x="Impact (₹ Lakhs)", y="Factor", orientation="h",
         title="Rupee-Value Attribution (TreeSHAP Style)",

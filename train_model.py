@@ -109,6 +109,9 @@ for i in range(N_SAMPLES):
     h3_res8 = h3.geo_to_h3(lat, lon, 8) if hasattr(h3, 'geo_to_h3') else h3.latlng_to_cell(lat, lon, 8)
 
     # Base price calculation
+    # base_sqft is the synthetic locality Market Rate baseline (before property loadings).
+    # circle_rate is the Circular Rate statutory reference. Loadings below are applied
+    # to the Market Rate baseline, not to the Circular Rate.
     base_sqft = minfo["base_sqft"]
     circle_sqft = minfo["circle_rate"] * (1.0 + np.random.normal(0, 0.04))
 

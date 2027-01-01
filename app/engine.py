@@ -1,16 +1,41 @@
-import joblib
 import json
+import os
+
+import h3
+import joblib
 import numpy as np
 import pandas as pd
-import h3
+
+try:
+    from loadings import (
+        MarketRateUnavailableError,
+        compute_loaded_market_valuation,
+        compute_loading_schedule,
+        resolve_circular_rate,
+        resolve_market_rate,
+    )
+except ImportError:
+    from app.loadings import (
+        MarketRateUnavailableError,
+        compute_loaded_market_valuation,
+        compute_loading_schedule,
+        resolve_circular_rate,
+        resolve_market_rate,
+    )
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+DEFAULT_MODEL_PATH = os.path.join(REPO_ROOT, "models", "heroval_lightgbm.pkl")
+DEFAULT_CALIB_PATH = os.path.join(REPO_ROOT, "models", "conformal_calib.json")
+
 
 class HeroValEngine:
-    def __init__(self, model_path="/home/user/heroval-engine/models/heroval_lightgbm.pkl",
-                 calib_path="/home/user/heroval-engine/models/conformal_calib.json"):
+    def __init__(self, model_path=None, calib_path=None):
+        model_path = model_path or DEFAULT_MODEL_PATH
+        calib_path = calib_path or DEFAULT_CALIB_PATH
         self.model = joblib.load(model_path)
         with open(calib_path, "r") as f:
             self.calib_data = json.load(f)
-            
+
         self.q_90_rel = self.calib_data["q_90_rel"]
         self.q_90_abs = self.calib_data["q_90_abs"]
         self.micro_markets = self.calib_data["micro_markets"]
@@ -20,7 +45,7 @@ class HeroValEngine:
         city = prop_data.get("city") or "Bengaluru"
         micro_market = prop_data.get("micro_market") or "Bengaluru_Whitefield"
         minfo = self.micro_markets.get(micro_market, self.micro_markets["Bengaluru_Whitefield"])
-        
+
         carpet_sqft = float(prop_data.get("carpet_sqft") or 1200)
         prop_type = prop_data.get("property_type") or "Apartment"
         bhk = int(prop_data.get("bhk") if prop_data.get("bhk") is not None else 2)
@@ -31,27 +56,46 @@ class HeroValEngine:
         dist_metro_km = float(prop_data.get("dist_metro_km") if prop_data.get("dist_metro_km") is not None else 1.2)
         amenities_score = int(prop_data.get("amenities_score") if prop_data.get("amenities_score") is not None else 7)
         rera_approved = int(prop_data.get("rera_approved") if prop_data.get("rera_approved") is not None else 1)
-        
-        # Unstructured / Satellite
+
         satellite_ndvi = float(prop_data.get("satellite_ndvi") if prop_data.get("satellite_ndvi") is not None else 0.38)
         satellite_density = float(prop_data.get("satellite_density") if prop_data.get("satellite_density") is not None else 0.65)
         satellite_rooftop = int(prop_data.get("satellite_rooftop") if prop_data.get("satellite_rooftop") is not None else 4)
         flood_hazard_score = int(prop_data.get("flood_hazard_score") if prop_data.get("flood_hazard_score") is not None else 1)
 
-        # Spatial coordinates
         lat = float(prop_data.get("lat") or minfo["lat"])
         lon = float(prop_data.get("lon") or minfo["lon"])
-        
+
         try:
-            h3_res8 = h3.geo_to_h3(lat, lon, 8) if hasattr(h3, 'geo_to_h3') else h3.latlng_to_cell(lat, lon, 8)
+            h3_res8 = h3.geo_to_h3(lat, lon, 8) if hasattr(h3, "geo_to_h3") else h3.latlng_to_cell(lat, lon, 8)
         except Exception:
             h3_res8 = "8860145a33fffff"
 
-        circle_rate_sqft = float(prop_data.get("circle_rate_sqft") or minfo["circle_rate"])
+        market_meta = resolve_market_rate(prop_data, minfo)
+        market_rate_sqft = float(market_meta["market_rate_sqft"])
+        circle_rate_sqft = resolve_circular_rate(prop_data, minfo)
         h3_comp_median_sqft = float(prop_data.get("h3_comp_median_sqft") or minfo["base_sqft"])
         circle_to_comp_ratio = circle_rate_sqft / h3_comp_median_sqft if h3_comp_median_sqft > 0 else 0.70
 
-        # Construct single-row DataFrame matching training feature schema
+        schedule = compute_loading_schedule(
+            property_type=prop_type,
+            floor=floor,
+            total_floors=total_floors,
+            age_years=age_years,
+            road_width_ft=road_width_ft,
+            dist_metro_km=dist_metro_km,
+            amenities_score=amenities_score,
+            rera_approved=rera_approved,
+            satellite_ndvi=satellite_ndvi,
+            satellite_rooftop=satellite_rooftop,
+            flood_hazard_score=flood_hazard_score,
+        )
+        loaded = compute_loaded_market_valuation(
+            market_rate_sqft=market_rate_sqft,
+            circular_rate_sqft=circle_rate_sqft,
+            carpet_sqft=carpet_sqft,
+            schedule=schedule,
+        )
+
         row = {
             "city": city,
             "property_type": prop_type,
@@ -72,30 +116,27 @@ class HeroValEngine:
             "h3_comp_median_sqft": h3_comp_median_sqft,
             "circle_to_comp_ratio": circle_to_comp_ratio,
             "lat": lat,
-            "lon": lon
+            "lon": lon,
         }
 
         df_in = pd.DataFrame([row])
         df_in["city"] = df_in["city"].astype("category")
         df_in["property_type"] = df_in["property_type"].astype("category")
 
-        # Model Prediction
-        pred_lakhs = float(self.model.predict(df_in)[0])
+        model_pred_lakhs = float(self.model.predict(df_in)[0])
+        pred_lakhs = float(loaded["reported_value_lakhs"])
         pred_inr = pred_lakhs * 100000.0
         rate_sqft = pred_inr / carpet_sqft if carpet_sqft > 0 else 0.0
 
-        # Conformal Prediction 90% confidence bounds
-        conf_lower_lakhs = max(pred_lakhs * (1 - self.q_90_rel), (circle_rate_sqft * carpet_sqft) / 100000.0 * 0.95)
-        conf_upper_lakhs = pred_lakhs * (1 + self.q_90_rel)
+        # Conformal interval remains calibrated on the LightGBM residual model.
+        conf_lower_lakhs = max(model_pred_lakhs * (1 - self.q_90_rel), (circle_rate_sqft * carpet_sqft) / 100000.0 * 0.95)
+        conf_upper_lakhs = model_pred_lakhs * (1 + self.q_90_rel)
         margin_error_pct = round(self.q_90_rel * 100, 1)
 
-        # Statutory Mortgage Metrics (NHB / RBI)
-        realizable_value_lakhs = round(pred_lakhs * 0.88, 2) # Typical 12% discount for quick sale (90 days)
-        distressed_fsv_lakhs = round(pred_lakhs * 0.72, 2)   # Forced Sale Value for recovery auctions (30 days)
-        circle_val_lakhs = round((circle_rate_sqft * carpet_sqft) / 100000.0, 2)
+        realizable_value_lakhs = round(pred_lakhs * 0.88, 2)
+        distressed_fsv_lakhs = round(pred_lakhs * 0.72, 2)
+        circle_val_lakhs = loaded["circular_value_lakhs"]
 
-        # Confidence Score formulation (0 to 100)
-        # Penalties: unapproved RERA, narrow road, high flood score, old age, wide conformal spread
         conf_score = 92.0
         if rera_approved == 0:
             conf_score -= 18.0
@@ -105,11 +146,10 @@ class HeroValEngine:
             conf_score -= 12.0
         if age_years > 15:
             conf_score -= 8.0
-        if circle_rate_sqft / rate_sqft < 0.40: # suspicious cash spread
+        if circle_rate_sqft / rate_sqft < 0.40:
             conf_score -= 6.0
         conf_score = max(min(round(conf_score, 1), 98.0), 45.0)
 
-        # Confidence Tier
         if conf_score >= 82:
             data_density_tier = "Tier A (High Comp Density & Clear Title Zone)"
         elif conf_score >= 65:
@@ -117,7 +157,6 @@ class HeroValEngine:
         else:
             data_density_tier = "Tier C (Sparse Data / High Dispersion)"
 
-        # Lender Decision Workflow (Hero Housing Finance STP Engine)
         risk_flags = []
         if rera_approved == 0:
             risk_flags.append("Non-RERA / Unapproved Layout Risk (-18% discount applied)")
@@ -155,30 +194,37 @@ class HeroValEngine:
             inspection_saved_inr = 0
             tat_hours = 48.0
 
-        # SHAP / Factor Attribution Decomposition in ₹ Lakhs
-        # Deconstruct prediction relative to baseline carpet * base_sqft
-        base_value_lakhs = (carpet_sqft * minfo["base_sqft"]) / 100000.0
-        
-        # Incremental contributions
-        road_impact_lakhs = round(base_value_lakhs * ((road_width_ft - 30) * 0.0035), 2)
-        metro_impact_lakhs = round(base_value_lakhs * (0.18 * np.exp(-0.45 * dist_metro_km)), 2)
-        age_impact_lakhs = round(-base_value_lakhs * min(0.28, age_years * 0.012), 2)
-        amenities_impact_lakhs = round(base_value_lakhs * ((amenities_score - 5) * 0.025), 2)
-        rera_impact_lakhs = round(-base_value_lakhs * 0.18 if rera_approved == 0 else base_value_lakhs * 0.02, 2)
-        satellite_impact_lakhs = round(base_value_lakhs * ((satellite_ndvi - 0.3) * 0.08 + (satellite_rooftop - 3) * 0.025 - (flood_hazard_score - 1) * 0.035), 2)
-        floor_rise_impact_lakhs = round(base_value_lakhs * 0.04 if floor > 5 else 0.0, 2)
-        type_premium_lakhs = round(pred_lakhs - (base_value_lakhs + road_impact_lakhs + metro_impact_lakhs + age_impact_lakhs + amenities_impact_lakhs + rera_impact_lakhs + satellite_impact_lakhs + floor_rise_impact_lakhs), 2)
-
         explainability_factors = [
-            {"factor": "Base Micro-Market Benchmark", "impact_lakhs": round(base_value_lakhs, 2), "impact_type": "baseline", "description": f"Benchmark for {micro_market} at ₹{minfo['base_sqft']:,}/sqft"},
-            {"factor": "Road Width & Right of Way", "impact_lakhs": road_impact_lakhs, "impact_type": "positive" if road_impact_lakhs >= 0 else "negative", "description": f"{road_width_ft} ft road access multiplier"},
-            {"factor": "Metro Transit Proximity", "impact_lakhs": metro_impact_lakhs, "impact_type": "positive", "description": f"{dist_metro_km} km to nearest metro node"},
-            {"factor": "Building Age & Depreciation", "impact_lakhs": age_impact_lakhs, "impact_type": "negative" if age_impact_lakhs < 0 else "neutral", "description": f"{age_years} years physical wear & tear"},
-            {"factor": "Project Amenities & Security", "impact_lakhs": amenities_impact_lakhs, "impact_type": "positive" if amenities_impact_lakhs >= 0 else "negative", "description": f"Amenities rating: {amenities_score}/10"},
-            {"factor": "RERA Title & Regulatory Clearances", "impact_lakhs": rera_impact_lakhs, "impact_type": "positive" if rera_impact_lakhs >= 0 else "negative", "description": "RERA approved with clear title" if rera_approved == 1 else "Unapproved / Title verification risk"},
-            {"factor": "Satellite Condition & Environmental Index", "impact_lakhs": satellite_impact_lakhs, "impact_type": "positive" if satellite_impact_lakhs >= 0 else "negative", "description": f"NDVI: {satellite_ndvi:.2f}, Rooftop: {satellite_rooftop}/5, Flood: {flood_hazard_score}/5"},
-            {"factor": "Floor Rise & Structural Premium", "impact_lakhs": floor_rise_impact_lakhs + type_premium_lakhs, "impact_type": "positive", "description": f"{prop_type} on floor {floor} of {total_floors}"}
+            {
+                "factor": "Unloaded Market Rate Base",
+                "impact_lakhs": loaded["unloaded_market_value_lakhs"],
+                "impact_type": "baseline",
+                "description": (
+                    f"Market Rate ₹{market_rate_sqft:,.0f}/sqft × {carpet_sqft:,.0f} sq.ft "
+                    f"({market_meta['market_rate_source']})"
+                ),
+            }
         ]
+        for item in loaded["loadings"]:
+            explainability_factors.append(
+                {
+                    "factor": item["factor"],
+                    "impact_lakhs": item["amount_lakhs"],
+                    "impact_type": "positive" if item["amount_lakhs"] >= 0 else "negative",
+                    "description": (
+                        f"{item['description']}: {item['loading_pct'] * 100:.2f}% of Market Rate"
+                    ),
+                }
+            )
+        if loaded["statutory_floor_applied"]:
+            explainability_factors.append(
+                {
+                    "factor": "Circular Rate Statutory Floor",
+                    "impact_lakhs": round(circle_val_lakhs - loaded["loaded_market_value_lakhs"], 2),
+                    "impact_type": "positive",
+                    "description": "Loaded Market Valuation raised to Circular Rate × area",
+                }
+            )
 
         return {
             "property_summary": {
@@ -189,7 +235,7 @@ class HeroValEngine:
                 "bhk": bhk,
                 "floor_spec": f"Floor {floor} of {total_floors}",
                 "coordinates": {"lat": lat, "lon": lon},
-                "h3_index": str(h3_res8)
+                "h3_index": str(h3_res8),
             },
             "valuation_output": {
                 "fair_market_value_lakhs": round(pred_lakhs, 2),
@@ -198,15 +244,45 @@ class HeroValEngine:
                 "realizable_value_lakhs": realizable_value_lakhs,
                 "forced_sale_value_lakhs": distressed_fsv_lakhs,
                 "government_circle_value_lakhs": circle_val_lakhs,
-                "market_to_circle_ratio": round(pred_lakhs / circle_val_lakhs, 2) if circle_val_lakhs > 0 else 1.0
+                "circular_rate_sqft": round(circle_rate_sqft, 2),
+                "market_rate_sqft": round(market_rate_sqft, 2),
+                "market_rate_source": market_meta["market_rate_source"],
+                "market_rate_fallback_used": market_meta["market_rate_fallback_used"],
+                "market_rate_note": market_meta["market_rate_note"],
+                "unloaded_market_value_lakhs": loaded["unloaded_market_value_lakhs"],
+                "loaded_market_value_lakhs": loaded["loaded_market_value_lakhs"],
+                "total_loading_pct": loaded["total_loading_pct"],
+                "total_loading_lakhs": loaded["total_loading_lakhs"],
+                "statutory_floor_applied": loaded["statutory_floor_applied"],
+                "circular_value_includes_loadings": False,
+                "incorrect_circular_loaded_value_lakhs": loaded["incorrect_circular_loaded_value_lakhs"],
+                "model_estimated_value_lakhs": round(model_pred_lakhs, 2),
+                "market_to_circle_ratio": round(pred_lakhs / circle_val_lakhs, 2) if circle_val_lakhs > 0 else 1.0,
+                "valuation_method": "loaded_market_rate",
+                "relationship": loaded["relationship"],
+            },
+            "loading_breakdown": {
+                "loading_base": "market_rate",
+                "market_rate_sqft": round(market_rate_sqft, 2),
+                "circular_rate_sqft": round(circle_rate_sqft, 2),
+                "schedule_note": loaded["loading_schedule_note"],
+                "loadings": loaded["loadings"],
+                "where_real_market_rates_come_from": [
+                    "Registered sale deeds from state IGRS portals (consideration / area)",
+                    "Deflated portal comparables after asking-price discount",
+                    "Lender empanelled valuer surveys and recent same-project transactions",
+                    "NHB RESIDEX / locality market indices as a cross-check, not a substitute for a locality Market Rate",
+                ],
             },
             "conformal_confidence": {
                 "confidence_score": conf_score,
                 "confidence_tier": data_density_tier,
                 "coverage_guarantee": "90% Statistically Guaranteed (Inductive Conformal Prediction)",
+                "interval_applies_to": "model_estimated_value_lakhs",
                 "lower_bound_lakhs": round(conf_lower_lakhs, 2),
                 "upper_bound_lakhs": round(conf_upper_lakhs, 2),
-                "margin_error_pct": margin_error_pct
+                "margin_error_pct": margin_error_pct,
+                "model_estimated_value_lakhs": round(model_pred_lakhs, 2),
             },
             "lender_underwriting_decision": {
                 "decision": decision,
@@ -217,7 +293,7 @@ class HeroValEngine:
                 "max_eligible_loan_lakhs": round(distressed_fsv_lakhs * (recommended_ltv_pct / 100.0), 2),
                 "inspection_cost_saved_inr": inspection_saved_inr,
                 "underwriting_tat_hours": tat_hours,
-                "risk_flags": risk_flags
+                "risk_flags": risk_flags,
             },
             "explainability_waterfall": explainability_factors,
             "satellite_geospatial_intelligence": {
@@ -226,6 +302,10 @@ class HeroValEngine:
                 "rooftop_structural_grade": satellite_rooftop,
                 "flood_hazard_index": flood_hazard_score,
                 "road_width_ft": road_width_ft,
-                "metro_distance_km": dist_metro_km
-            }
+                "metro_distance_km": dist_metro_km,
+            },
         }
+
+
+# Re-export for callers that want the error type.
+__all__ = ["HeroValEngine", "MarketRateUnavailableError"]

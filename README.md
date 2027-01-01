@@ -25,6 +25,20 @@ Collateral valuation remains one of the slowest and most expensive bottlenecks i
 
 **HeroVal-AI** is a multi-modal geospatial AVM that fuses IGRS deeds, circle rates, RERA, Sentinel-2 NDVI/NDBI, OSM road graphs, flood hazard, and portal listings (with asking-price deflation). It produces explainable valuations with **Inductive Conformal Prediction** 90% bounds suitable for NHB/RBI audit.
 
+### Valuation and loading (jury clarification)
+
+The reported Fair Market Value is a **loaded Market Rate valuation**:
+
+`Loaded Market Value = Market Rate × area × (1 + sum of property loadings)`
+
+Each loading rupee amount is `loading % × Market Rate × area`. Loadings cover property type, road/frontage, metro proximity, age, amenities, RERA/title, satellite view/environment, and floor rise.
+
+The **Circular Rate** (circle rate / guidance value / ready reckoner) is kept as a statutory reference and floor: `Circular Value = Circular Rate × area`. Property loadings are **not** applied to the Circular Rate.
+
+If no Market Rate is supplied, the prototype uses the synthetic micro-market baseline already stored in this repository and **flags** that fallback. It never silently reuses the Circular Rate as the Market Rate. Real Market Rate figures should come from registered IGRS deeds, deflated portal comparables, or empanelled valuer surveys. The micro-market baselines in this prototype are synthetic and are labelled as such.
+
+The loading percentages are the prototype schedule already used in this codebase. They are not an official government loading circular. Confirm the expected schedule in the organisers' clarification session.
+
 ### Performance (synthetic data, held-out evaluation)
 
 | Metric | Legacy Portal AVM | Circle Rate | **HeroVal-AI** |
@@ -43,7 +57,7 @@ Collateral valuation remains one of the slowest and most expensive bottlenecks i
 
 This is a complete analytics project spanning the value chain:
 
-- **Descriptive**: H3 spatial distributions, micro-market medians, circle-rate disparity.
+- **Descriptive**: H3 spatial distributions, micro-market medians, Market Rate vs Circular Rate disparity.
 - **Diagnostic**: Asking-price inflation (10-18%), cash-to-cheque spreads, spatial autocorrelation.
 - **Predictive**: LightGBM on 20+ engineered features + hierarchical spatial comps + conformal prediction (evaluated on held-out data).
 - **Prescriptive**: Green / Amber / Red tri-track routing with dynamic LTV and inspection waiver logic.
