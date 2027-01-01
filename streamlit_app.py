@@ -30,15 +30,15 @@ st.caption(
     "This tool does not replace an empanelled valuer."
 )
 
-random_model = metrics["random_holdout"]["model"]
-random_base = metrics["random_holdout"]["locality_median_baseline"]
-grouped_model = metrics["locality_grouped_holdout"]["model"]
+random_model = metrics["random_holdout"]["extra_trees"]["metrics"]
+random_base = metrics["random_holdout"]["locality_median_baseline"]["metrics"]
+grouped_model = metrics["locality_grouped_holdout"]["extra_trees"]["metrics"]
 st.info(
-    f"Cleaned listings: {metrics['cleaned_rows']:,} of {metrics['raw_rows']:,}. "
-    f"Random holdout model MdAPE {random_model['MdAPE']}% vs locality-median baseline {random_base['MdAPE']}%. "
-    f"Locality-grouped holdout model MdAPE {grouped_model['MdAPE']}%. "
-    "On the random holdout the simple locality median is slightly better than the model. "
-    "The model is the cross-check, not the reported collateral value."
+    f"Combined cleaned listings after the HPI adjustment: {metrics['combined_rows_after_adjusted_filter']:,}. "
+    f"Prices are index-adjusted with the RBI House Price Index to Q2 FY2026-27. "
+    f"Random holdout Extra Trees MdAPE {random_model['MdAPE']}% vs locality-median baseline {random_base['MdAPE']}%. "
+    f"Locality-grouped holdout Extra Trees MdAPE {grouped_model['MdAPE']}%. "
+    "The reported collateral value is the loaded Market Rate. The model is a cross-check."
 )
 
 PRESETS = {
@@ -68,6 +68,13 @@ rera = st.sidebar.checkbox("RERA registered", value=bool(preset["rera_approved"]
 ready = st.sidebar.checkbox("Ready to move", value=bool(preset["ready_to_move"]))
 under = st.sidebar.checkbox("Under construction", value=bool(preset["under_construction"]))
 resale = st.sidebar.checkbox("Resale", value=bool(preset["resale"]))
+floor = st.sidebar.number_input("Floor", min_value=0, value=4)
+total_floors = st.sidebar.number_input("Total floors", min_value=1, value=12)
+age = st.sidebar.number_input("Age (years)", min_value=0.0, value=3.0)
+amenities = st.sidebar.slider("Amenities score", 0, 10, 8)
+parking = st.sidebar.checkbox("Parking", value=True)
+corner = st.sidebar.checkbox("Corner or wide frontage", value=False)
+view = st.sidebar.checkbox("View", value=False)
 market_override = st.sidebar.number_input("Market Rate override (₹/sq.ft, optional)", min_value=0.0, value=0.0)
 circle = st.sidebar.number_input(
     "Circular Rate (₹/sq.ft, optional — enter a published guidance value)",
@@ -84,6 +91,13 @@ payload = {
     "ready_to_move": int(ready),
     "under_construction": int(under),
     "resale": int(resale),
+    "floor": int(floor),
+    "total_floors": int(total_floors),
+    "age_years": float(age),
+    "amenities_score": int(amenities),
+    "parking": int(parking),
+    "corner_or_frontage": int(corner),
+    "view": int(view),
 }
 if market_override > 0:
     payload["market_rate_sqft"] = market_override
@@ -105,6 +119,11 @@ st.write(
     f"Applied loading: {result['total_loading_pct']}%."
 )
 st.write(result["data_note"])
+st.write("Loading table — lender policy schedule, to be calibrated with Hero Housing valuation data. Not estimated from the listing files and not an official circular.")
+st.table([
+    {"Factor": row["factor"], "Loading %": row["loading_pct"], "Amount (₹ Lakhs)": row.get("loading_lakhs")}
+    for row in result["loading_breakdown"]
+])
 if result.get("circular_note"):
     st.warning(result["circular_note"])
 if result["government_circle_value_lakhs"] is not None:
@@ -115,7 +134,7 @@ if result["market_far_above_circular"]:
     st.warning("Loaded Market Value is more than 1.5× the supplied Circular Value. Review before sanction.")
 
 st.write(
-    f"LightGBM cross-check: ₹{result['model_pred_lakhs']:.2f} L "
+    f"Extra Trees cross-check: ₹{result['model_pred_lakhs']:.2f} L "
     f"(90% listing band ₹{result['conf_lower_lakhs']:.2f}–{result['conf_upper_lakhs']:.2f} L)."
 )
 for flag in result["risk_flags"] + result["review_flags"]:

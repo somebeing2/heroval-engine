@@ -36,16 +36,45 @@ MIN_LOCALITY_N = 10
 
 DATA_NOTE = (
     "Locality Market Rates are median listing prices per sq.ft from the "
-    "House Price Prediction Challenge training file (Kaggle, GPL-2). "
-    "Listing prices are not registered transaction prices."
+    "House Price Prediction Challenge file (about 2020) and the Bengaluru House Price Data file "
+    "(mostly 2018), adjusted with the RBI House Price Index to Q2 FY2026-27 (Jul-Sep 2026). "
+    "Listing prices are not registered transaction prices. "
+    "Loadings are a lender policy schedule, to be calibrated with Hero Housing valuation data."
 )
+
+# Lender policy schedule. These percentages are defaults for the prototype.
+# They are not estimated from the listing files and are not an official circular.
+LENDER_POLICY = {
+    "floor_high_pct": 2.0,
+    "floor_ground_pct": -1.0,
+    "amenities_high_pct": 2.0,
+    "amenities_low_pct": -2.0,
+    "age_over_10_pct": -3.0,
+    "corner_or_frontage_pct": 2.0,
+    "view_pct": 1.0,
+    "parking_pct": 1.0,
+    "under_construction_pct": -3.0,
+    "not_rera_pct": -2.0,
+}
 
 
 class HeroValEngine:
     def __init__(self, model_path: Optional[str] = None, calib_path: Optional[str] = None):
         model_path = model_path or os.path.join(REPO_ROOT, "models", "heroval_lightgbm.pkl")
         calib_path = calib_path or os.path.join(REPO_ROOT, "models", "conformal_calib.json")
-        self.model = joblib.load(model_path)
+        bundle = joblib.load(model_path)
+        if isinstance(bundle, dict):
+            self.model = bundle["model"]
+            self.model_name = bundle.get("model_name", "extra_trees")
+            self.train_locality_rates = bundle.get("locality_rates", {})
+            self.train_city_rates = bundle.get("city_rates", {})
+            self.global_rate = float(bundle.get("global_rate", 5000))
+        else:
+            self.model = bundle
+            self.model_name = "lightgbm"
+            self.train_locality_rates = {}
+            self.train_city_rates = {}
+            self.global_rate = 5000.0
         with open(calib_path) as f:
             meta = json.load(f)
         self.q_90_rel = float(meta["q_90_rel"])
@@ -139,23 +168,62 @@ class HeroValEngine:
         )
 
     def _model_frame(self, prop: Dict[str, Any], resolved: Dict[str, Any]) -> pd.DataFrame:
-        frame = pd.DataFrame([{
-            "city": resolved["city"] or "Unknown",
-            "locality": resolved["locality"] or "Unknown",
+        city = resolved["city"] or "Unknown"
+        locality = resolved["locality"] or "Unknown"
+        city_rate = float(self.train_city_rates.get(city, self.global_rate))
+        locality_rate = float(self.train_locality_rates.get(f"{city}|{locality}", city_rate))
+        lat = resolved.get("lat")
+        lon = resolved.get("lon")
+        return pd.DataFrame([{
             "sqft": float(prop["carpet_sqft"]),
             "bhk": int(prop.get("bhk") or 2),
-            "rera": int(prop.get("rera_approved") or 0),
+            "rera": int(prop.get("rera_approved") if prop.get("rera_approved") is not None else -1),
             "ready_to_move": int(prop.get("ready_to_move") if prop.get("ready_to_move") is not None else 1),
-            "resale": int(prop.get("resale") if prop.get("resale") is not None else 1),
             "under_construction": int(prop.get("under_construction") or 0),
-            "posted_by": str(prop.get("posted_by") or "Owner"),
-            "bhk_or_rk": str(prop.get("bhk_or_rk") or "BHK"),
-            "lat": float(resolved["lat"] if resolved.get("lat") is not None else (prop.get("lat") or 20.0)),
-            "lon": float(resolved["lon"] if resolved.get("lon") is not None else (prop.get("lon") or 78.0)),
+            "lat": float(lat) if lat is not None and pd.notna(lat) else 20.0,
+            "lon": float(lon) if lon is not None and pd.notna(lon) else 78.0,
+            "locality_rate_train": locality_rate,
+            "city_rate_train": city_rate,
         }])
-        for col in ["city", "locality", "posted_by", "bhk_or_rk"]:
-            frame[col] = frame[col].astype("category")
-        return frame
+
+    def policy_loadings(self, prop: Dict[str, Any]) -> List[Dict[str, Any]]:
+        policy = dict(LENDER_POLICY)
+        policy.update(prop.get("lender_policy") or {})
+        rows = []
+        floor = prop.get("floor")
+        total = prop.get("total_floors")
+        if floor is not None and total:
+            if int(floor) <= 0:
+                rows.append({"factor": "Ground floor", "loading_pct": policy["floor_ground_pct"]})
+            elif int(floor) >= max(int(total) - 1, 1):
+                rows.append({"factor": "High floor", "loading_pct": policy["floor_high_pct"]})
+            else:
+                rows.append({"factor": "Middle floor", "loading_pct": 0.0})
+        amenities = prop.get("amenities_score")
+        if amenities is not None:
+            if int(amenities) >= 8:
+                rows.append({"factor": "Amenities", "loading_pct": policy["amenities_high_pct"]})
+            elif int(amenities) <= 3:
+                rows.append({"factor": "Amenities", "loading_pct": policy["amenities_low_pct"]})
+            else:
+                rows.append({"factor": "Amenities", "loading_pct": 0.0})
+        if prop.get("age_years") is not None and float(prop.get("age_years")) > 10:
+            rows.append({"factor": "Age over 10 years", "loading_pct": policy["age_over_10_pct"]})
+        if prop.get("corner_or_frontage"):
+            rows.append({"factor": "Corner or frontage", "loading_pct": policy["corner_or_frontage_pct"]})
+        if prop.get("view"):
+            rows.append({"factor": "View", "loading_pct": policy["view_pct"]})
+        if prop.get("parking"):
+            rows.append({"factor": "Parking", "loading_pct": policy["parking_pct"]})
+        if int(prop.get("under_construction") or 0):
+            rows.append({"factor": "Under construction", "loading_pct": policy["under_construction_pct"]})
+        if prop.get("rera_approved") is not None and int(prop.get("rera_approved")) == 0:
+            rows.append({"factor": "Not marked RERA", "loading_pct": policy["not_rera_pct"]})
+        if not rows:
+            rows.append({"factor": "No policy loading triggered", "loading_pct": 0.0})
+        for row in rows:
+            row["basis"] = "lender policy schedule, to be calibrated with Hero Housing valuation data"
+        return rows
 
     def valuate(self, prop_data: Dict[str, Any]) -> Dict[str, Any]:
         prop = dict(prop_data)
@@ -170,22 +238,9 @@ class HeroValEngine:
         resolved = self.resolve_market_rate(prop)
         market_rate = resolved["market_rate_sqft"]
 
-        # Within-city listing associations for RERA, construction status and
-        # resale are near zero once locality is known (see models/listing_loadings.json).
-        # They are therefore not applied as invented percentage loadings.
-        # Loaded Market Value = locality Market Rate x area x (1 + 0).
-        loadings: List[Dict[str, Any]] = [{
-            "factor": "No property loading applied",
-            "loading_pct": 0.0,
-            "note": (
-                "Within-city listing medians do not support a stable RERA, "
-                "construction, or resale loading after locality is known. "
-                "Loadings remain calculated on Market Rate; the applied loading is 0%."
-            ),
-        }]
+        loadings = self.policy_loadings(prop)
         rera = int(prop.get("rera_approved") or 0)
         under = int(prop.get("under_construction") or 0)
-        resale = int(prop.get("resale") if prop.get("resale") is not None else 1)
 
         total_loading_pct = sum(item["loading_pct"] for item in loadings)
         unloaded = market_rate * sqft / 100000.0

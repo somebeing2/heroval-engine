@@ -120,11 +120,20 @@ def test_11_api_health_and_valuate(api_client):
     assert body["lending_value_lakhs"] == body["loaded_market_value_lakhs"]
 
 
+def test_13_lender_policy_loading_is_applied_to_market_rate(engine):
+    plain = engine.valuate(whitefield())
+    loaded = engine.valuate(whitefield(parking=1))
+    assert loaded["total_loading_pct"] == 1.0
+    assert loaded["fair_market_value_lakhs"] > plain["fair_market_value_lakhs"]
+    assert loaded["loading_breakdown"][0]["basis"].startswith("lender policy")
+
+
 def test_12_metrics_file_records_real_holdouts():
     import json
     path = os.path.join(os.path.dirname(__file__), "..", "models", "model_metrics.json")
     metrics = json.load(open(path))
-    assert metrics["cleaned_rows"] > 20000
-    assert metrics["random_holdout"]["model"]["MdAPE"] > 0
-    assert metrics["locality_grouped_holdout"]["model"]["MdAPE"] > 0
-    assert metrics["random_holdout"]["locality_median_baseline"]["MdAPE"] > 0
+    assert metrics["combined_rows_after_adjusted_filter"] > 30000
+    assert metrics["chosen_model"] == "extra_trees"
+    assert metrics["random_holdout"]["extra_trees"]["metrics"]["MdAPE"] > 0
+    assert metrics["locality_grouped_holdout"]["extra_trees"]["metrics"]["MdAPE"] > 0
+    assert metrics["random_holdout"]["locality_median_baseline"]["metrics"]["MdAPE"] > 0

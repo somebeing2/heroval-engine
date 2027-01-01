@@ -28,6 +28,22 @@ The published coordinate columns are swapped. `LONGITUDE` holds latitude and `LA
 
 This file has locality, area, BHK and price, but no RERA flag and no coordinates. It was kept separate so the Market Rate table has one price definition.
 
+## Time adjustment
+
+Listing prices are brought to Q2 FY2026-27 (Jul-Sep 2026) with the RBI House Price Index, which is built from registered transactions.
+
+- Old city series, base 2010-11: https://measure.thisindianlife.today/data/housing-rbi-2010.csv citing RBI DBIE, vintage 9 October 2026. File: `data/raw/hpi/housing-rbi-2010.csv`
+- All-India old series: https://measure.thisindianlife.today/data/bis-property-10cities.csv citing BIS relay of the RBI 10-city index. File: `data/raw/hpi/bis-property-10cities.csv`
+- New city series through April 2026, base 2022-23: https://measure.thisindianlife.today/data/housing-rbi-2022.csv
+- Q2 FY2026-27 city values, provisional: RBI press release 30 November 2026 (all-India 120.50) and the city table published by Dataful dataset 17611 and LiveMint on 1 December 2026 citing RBI. Stored in `data/raw/hpi/hpi_q2_fy2026_27.csv`
+
+Chain link: `factor = target_index_Q2_FY27 × mean(old index in FY2022-23) / (100 × old index at the listing quarter)`.
+
+Assumptions:
+- House Price Prediction Challenge listings are treated as calendar Q2 2020 (RBI quarter starting April 2020). The contest was September 2020; the file has no listing month.
+- Bengaluru House Price Data is treated as calendar 2018. OpenML records collection year 2018. Dated availability stamps are mostly 2018, with smaller counts in 2017 and 2019-2021. Most rows say Ready To Move and have no date.
+- A city in the old 10-city index uses that city index. Any other city uses the all-India index and is flagged.
+
 ## Not used
 
 - Circular / guidance rates: no bulk Bengaluru guidance-value file with a reusable open licence was downloadable. Circular Rate stays a user input.
