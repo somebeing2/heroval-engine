@@ -13,7 +13,7 @@ import pandas as pd
 import requests
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(ROOT, "data", "processed", "osm")
+OUT = os.path.join(ROOT, "experiments", "osm")
 ENDPOINT = "https://overpass.kumi.systems/api/interpreter"
 
 

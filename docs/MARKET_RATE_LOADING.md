@@ -27,6 +27,14 @@ Thresholds are configurable on each valuation request:
 | `market_below_circular_ratio` | 1.0 | If Loaded Market Value / Circular Value is below this: `market below circular rate: possible distressed locality or stale circular rate; refer for physical valuation` |
 | `market_far_above_circular_ratio` | 1.5 | If the same ratio is above this: flag for review, because a large gap can signal overvaluation or under-declared registration |
 
+## Current demo example
+
+Whitefield, Bangalore, 1,200 sq.ft, with the default lender-policy loadings used by the Streamlit presets: Market Rate ₹9,945/sq.ft from 737 cleaned listings, loading +3%, loaded Market Value ₹122.92 lakhs. Circular Rate is left blank unless a published guidance value is entered.
+
+## Earlier synthetic prototype example
+
+The figures below are from the earlier synthetic prototype. They are not current demo numbers.
+
 ## Worked example (Whitefield 3BHK prototype)
 
 Inputs: 1,420 sq.ft, floor 7 of 16, age 2.5 years, 50 ft road, 0.8 km to metro, amenities 9/10, RERA approved, rooftop grade 5.

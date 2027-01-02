@@ -117,7 +117,7 @@ add_body_p(
 add_body_p(
     "HeroVal-AI is a next-generation, multi-modal Automated Valuation Model (AVM) and collateral underwriting engine engineered specifically for India. "
     "By fusing state IGRS registered deeds, municipal circle rates, Sentinel-2 multi-spectral satellite imagery, OpenStreetMap road networks, and macro-economic trends via a hierarchical spatial LightGBM model, "
-    "This is a decision-support prototype on real listing data from about 2018-2020, adjusted with the RBI House Price Index to Q2 FY2026-27. Listing prices are not registered deed prices. Loadings are a lender policy schedule. On a locality-grouped holdout the Extra Trees cross-check MdAPE is 21.94%. It does not replace an empanelled valuer."
+    "This is a decision-support prototype on real listing data from about 2018-2020, adjusted with the RBI House Price Index to Q2 FY2026-27. Listing prices are not registered deed prices. Loadings are a lender policy schedule. On the untouched locality-grouped test the random-forest cross-check MdAPE is 22.90%. The collateral value stays the loaded Market Rate. It does not replace an empanelled valuer."
 )
 
 # Key Performance Highlights Table
@@ -135,13 +135,13 @@ for i, h in enumerate(headers):
     set_cell_margins(hdr_cells[i], 120, 120, 150, 150)
 
 perf_data = [
-    ("Median Absolute % Error (MdAPE)", "14.50% locality-median baseline", "User-supplied Circular Rate, not scored", "15.73% LightGBM listing holdout"),
-    ("P10 Precision (Within ±10%)", "37.33% baseline", "—", "33.01% LightGBM listing holdout"),
-    ("P20 Precision (Within ±20%)", "100.0%", "6.06%", "97.94% (Zero Tail Risk)"),
-    ("Valuation Turnaround Time (TAT)", "24 - 48 Hours", "N/A", "< 800 Milliseconds"),
-    ("Statistical Trust & Audit", "Black Box", "Static Table", "90% Conformal Coverage"),
-    ("Direct Physical Survey Waiver", "0%", "0%", "68% Files Waived"),
-    ("Annual Cost Savings for HHFL", "₹0", "₹0", "₹18.60 Crores / Year")
+    ("Median Absolute % Error (MdAPE)", "25.84% locality/city median baseline", "User-supplied Circular Rate, not scored", "22.90% random forest cross-check"),
+    ("MAPE", "34.87% baseline", "—", "36.52% random forest cross-check"),
+    ("P10 / P20", "21.51% / 39.91% baseline", "—", "25.20% / 45.30%"),
+    ("Valuation Turnaround Time (TAT)", "Physical valuation", "N/A", "Prototype, not a production SLA"),
+    ("Calibrated range", "—", "—", "Covered 84.12% of held-out listing prices"),
+    ("Physical inspection", "Required by policy", "—", "Not waived; refer when flagged"),
+    ("Collateral value", "—", "—", "Loaded Market Rate, not the model")
 ]
 
 for row_data in perf_data:
