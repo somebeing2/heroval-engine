@@ -128,6 +128,16 @@ def test_13_lender_policy_loading_is_applied_to_market_rate(engine):
     assert loaded["loading_breakdown"][0]["basis"].startswith("lender policy")
 
 
+def test_14_cross_check_explanation_matches_model(engine):
+    result = engine.valuate(whitefield())
+    explanation = engine.explain_cross_check(whitefield())
+    assert explanation["explains"] == "random_forest_cross_check"
+    assert abs(explanation["prediction_lakhs"] - result["model_pred_lakhs"]) < 0.02
+    assert abs(explanation["contribution_sum_lakhs"] - explanation["prediction_lakhs"]) < 0.05
+    assert len(explanation["rows"]) == 8
+    assert result["decision_rule"].startswith("No risk or review flag")
+
+
 def test_12_metrics_file_records_real_holdouts():
     import json
     path = os.path.join(os.path.dirname(__file__), "..", "models", "model_metrics.json")

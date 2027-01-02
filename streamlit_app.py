@@ -81,6 +81,28 @@ st.caption(
     "This tool does not replace an empanelled valuer and does not sanction a loan."
 )
 
+with st.expander("Data sources & method", expanded=True):
+    st.markdown(
+        "- [House Price Prediction Challenge](https://www.kaggle.com/datasets/anmolkumar/house-price-prediction-challenge): "
+        "29,451 raw rows, GPL-2, main listing file, about 2020. "
+        "Downloaded from the GitHub mirror because the Kaggle download needed a login."
+    )
+    st.markdown(
+        "- [Bengaluru House Price Data](https://www.kaggle.com/datasets/amitabhajoy/bengaluru-house-price-data): "
+        "13,320 rows, CC0, Bengaluru listings, mostly 2018."
+    )
+    st.markdown(
+        "- RBI House Price Index: quarterly, RBI published series. Adjustment to Q2 FY2026-27."
+    )
+    st.write(
+        "These are listing or asking prices, not registered sale-deed prices. "
+        "They are adjusted to Q2 FY2026-27 with the RBI House Price Index. "
+        "Loadings are a lender policy schedule. Circular Rate is entered by the user."
+    )
+    st.write(
+        "A production version would use registered deeds and Hero Housing's own valuation history."
+    )
+
 preset_name = st.sidebar.selectbox("Example file", list(PRESETS))
 preset = PRESETS[preset_name]
 key = preset_name
@@ -169,24 +191,59 @@ st.write(
 if result["market_rate_fallback_used"]:
     st.warning("This locality has fewer than 10 cleaned listings, so the city median rate was used and flagged.")
 
-st.markdown("**Why this value**")
+st.markdown("**How the collateral value is built**")
 st.write(
     "The Market Rate is the median HPI-adjusted listing price per sq.ft in this locality. "
     "Loadings are a lender policy schedule, to be calibrated with Hero Housing valuation data. "
     "They are not estimated from the listing files and they are not an official circular."
 )
-st.dataframe(
-    [
-        {
-            "Loading": row["factor"],
-            "Percent": row["loading_pct"],
-            "Amount (₹ lakhs)": row.get("loading_lakhs"),
-        }
-        for row in result["loading_breakdown"]
-    ],
-    hide_index=True,
-    width="stretch",
-)
+source_label = {
+    "listing_locality_median": "Locality median of HPI-adjusted listings",
+    "listing_city_median_fallback": "City median of HPI-adjusted listings, locality sample below 10",
+    "user_supplied": "Market Rate entered by the user",
+}.get(result["market_rate_source"], result["market_rate_source"])
+sample_text = "Entered by user" if result["market_rate_sample_size"] is None else str(result["market_rate_sample_size"])
+breakdown = [
+    {"Step": "Market Rate source", "Detail": source_label, "Amount": ""},
+    {"Step": "Locality", "Detail": f"{result['locality']}, {result['city']}", "Amount": ""},
+    {"Step": "Listings behind the rate", "Detail": sample_text, "Amount": ""},
+    {"Step": "HPI adjustment", "Detail": "RBI House Price Index, to Q2 FY2026-27", "Amount": ""},
+    {"Step": "Market Rate", "Detail": "₹ per sq.ft", "Amount": f"₹{result['market_rate_sqft']:,.2f}"},
+    {"Step": "Area", "Detail": "Listed area", "Amount": f"{result['carpet_sqft']:,.0f} sq.ft"},
+    {"Step": "Unloaded Market Value", "Detail": "Market Rate × area", "Amount": f"₹{result['unloaded_market_value_lakhs']:.2f} lakhs"},
+]
+for row in result["loading_breakdown"]:
+    breakdown.append({
+        "Step": f"Loading: {row['factor']}",
+        "Detail": f"{row['loading_pct']:+.1f}% of Market Rate × area",
+        "Amount": f"₹{row.get('loading_lakhs', 0):.2f} lakhs",
+    })
+breakdown.extend([
+    {"Step": "Total loading", "Detail": "Sum of lender policy loadings", "Amount": f"{result['total_loading_pct']:+.1f}%"},
+    {"Step": "Loaded Market Value", "Detail": "Market Rate × area × (1 + loadings). This is the collateral value.", "Amount": f"₹{result['loaded_market_value_lakhs']:.2f} lakhs"},
+])
+if result["government_circle_value_lakhs"] is None:
+    breakdown.append({"Step": "Circular Value", "Detail": "No Circular Rate was entered. The comparison was not applied.", "Amount": ""})
+else:
+    ratio = result["loaded_market_value_lakhs"] / result["government_circle_value_lakhs"]
+    breakdown.append({
+        "Step": "Circular Value",
+        "Detail": f"Circular Rate ₹{result['circular_rate_sqft']:,.0f} / sq.ft × area. Statutory reference only.",
+        "Amount": f"₹{result['government_circle_value_lakhs']:.2f} lakhs",
+    })
+    breakdown.append({
+        "Step": "Market to Circular ratio",
+        "Detail": "Loaded Market Value ÷ Circular Value. The collateral value is not raised to the Circular Value.",
+        "Amount": f"{ratio:.2f}×",
+    })
+gap = result["model_pred_lakhs"] - result["loaded_market_value_lakhs"]
+breakdown.extend([
+    {"Step": "Random forest cross-check", "Detail": "Model estimate, not the collateral value", "Amount": f"₹{result['model_pred_lakhs']:.2f} lakhs"},
+    {"Step": "Calibrated range", "Detail": "Range around the cross-check", "Amount": f"₹{result['conf_lower_lakhs']:.2f} to ₹{result['conf_upper_lakhs']:.2f} lakhs"},
+    {"Step": "Cross-check gap", "Detail": "Cross-check minus collateral value", "Amount": f"₹{gap:+.2f} lakhs"},
+    {"Step": "Decision rule", "Detail": result["decision_rule"], "Amount": decision},
+])
+st.dataframe(breakdown, hide_index=True, width="stretch", height=640)
 
 if result.get("circular_note"):
     st.info("No Circular Rate was entered, so the stamp-duty comparison was not applied. Enter a published guidance value to run that check.")
@@ -208,6 +265,30 @@ st.write(
 st.caption(
     "Cross-check inputs: listed area, nearby comparable rate, BHK, city tier, latitude, longitude, "
     "distance to those comparables, and RERA."
+)
+explanation = engine.explain_cross_check(payload)
+st.markdown("**What moved the random-forest cross-check**")
+st.write(
+    "TreeSHAP contributions from the saved random forest. "
+    "They explain the cross-check estimate only. They do not explain the collateral value, "
+    "which is the loaded Market Rate formula."
+)
+st.write(
+    f"Model baseline: ₹{explanation['base_value_lakhs']:.2f} lakhs. "
+    f"Baseline plus contributions: ₹{explanation['contribution_sum_lakhs']:.2f} lakhs. "
+    f"Cross-check estimate: ₹{explanation['prediction_lakhs']:.2f} lakhs."
+)
+st.dataframe(
+    [
+        {
+            "Input": row["feature"],
+            "Value": row["value"],
+            "Contribution (₹ lakhs)": row["contribution_lakhs"],
+        }
+        for row in explanation["rows"]
+    ],
+    hide_index=True,
+    width="stretch",
 )
 
 for flag in result["risk_flags"] + result["review_flags"]:

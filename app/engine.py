@@ -341,6 +341,21 @@ class HeroValEngine:
             channel = "GREEN CHANNEL: DESK REVIEW CANDIDATE, PHYSICAL VALUATION STILL AVAILABLE"
             ltv = 75
 
+        if gap.get("market_below_circular"):
+            decision_rule = (
+                "Loaded Market Value is below the Circular Value, so the file is referred for physical valuation."
+            )
+        elif risk_flags:
+            decision_rule = risk_flags[0]
+        elif gap.get("market_far_above_circular"):
+            decision_rule = (
+                "Loaded Market Value is more than 1.5 times the Circular Value, so the file is flagged for review."
+            )
+        elif review_flags:
+            decision_rule = review_flags[0]
+        else:
+            decision_rule = "No risk or review flag fired, so the file is a desk review candidate."
+
         return {
             "city": resolved["city"],
             "locality": resolved["locality"],
@@ -367,8 +382,54 @@ class HeroValEngine:
             "market_below_circular": bool(gap.get("market_below_circular")),
             "market_far_above_circular": bool(gap.get("market_far_above_circular")),
             "underwriting_channel": channel,
+            "decision_rule": decision_rule,
             "recommended_ltv_pct": ltv,
             "data_note": DATA_NOTE,
             "circular_note": circular_note if not circular_value else None,
             "market_below_circular_flag_text": MARKET_BELOW_CIRCULAR_FLAG,
+        }
+
+    def explain_cross_check(self, prop_data: Dict[str, Any]) -> Dict[str, Any]:
+        """TreeSHAP explanation of the random-forest cross-check only.
+
+        The collateral value is the loaded Market Rate formula. These
+        contributions explain the model estimate, not that formula.
+        """
+        import shap
+
+        prop = dict(prop_data)
+        sqft = float(prop.get("carpet_sqft", prop.get("sqft", 1200)))
+        prop["carpet_sqft"] = sqft
+        resolved = self.resolve_market_rate(prop)
+        frame = self._model_frame(prop, resolved)
+        if getattr(self, "_shap_explainer", None) is None:
+            self._shap_explainer = shap.TreeExplainer(self.model)
+        values = self._shap_explainer.shap_values(frame)
+        contributions = [float(v) for v in list(values[0])]
+        expected = self._shap_explainer.expected_value
+        base = float(expected[0] if hasattr(expected, "__len__") else expected)
+        prediction = float(self.model.predict(frame)[0])
+        labels = {
+            "sqft": "Listed area (sq.ft)",
+            "knn_rate": "Nearby comparable rate (₹/sq.ft)",
+            "bhk": "BHK",
+            "city_tier": "City tier",
+            "lon": "Longitude",
+            "lat": "Latitude",
+            "knn_distance_km": "Distance to comparables (km)",
+            "rera": "RERA",
+        }
+        rows = []
+        for name, contribution in zip(frame.columns, contributions):
+            rows.append({
+                "feature": labels.get(name, name),
+                "value": round(float(frame.iloc[0][name]), 4),
+                "contribution_lakhs": round(contribution, 2),
+            })
+        return {
+            "explains": "random_forest_cross_check",
+            "base_value_lakhs": round(base, 2),
+            "prediction_lakhs": round(prediction, 2),
+            "contribution_sum_lakhs": round(base + sum(contributions), 2),
+            "rows": rows,
         }
