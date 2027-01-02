@@ -9,6 +9,7 @@ import os
 import sys
 
 import streamlit as st
+import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "app"))
 from engine import HeroValEngine
@@ -191,7 +192,38 @@ st.write(
 if result["market_rate_fallback_used"]:
     st.warning("This locality has fewer than 10 cleaned listings, so the city median rate was used and flagged.")
 
-st.markdown("**How the collateral value is built**")
+st.markdown("**Collateral value bridge**")
+_bridge = []
+_running = result["unloaded_market_value_lakhs"]
+_bridge.append({
+    "Step": "Unloaded Market Value",
+    "Basis": f"₹{result['market_rate_sqft']:,.0f} / sq.ft × {result['carpet_sqft']:,.0f} sq.ft",
+    "Change": "",
+    "Running total": f"₹{_running:.2f} L",
+})
+_parts = [f"₹{_running:.2f} L"]
+for _row in result["loading_breakdown"]:
+    _amt = _row.get("loading_lakhs", 0.0)
+    _running += _amt
+    _bridge.append({
+        "Step": _row["factor"],
+        "Basis": f"{_row['loading_pct']:+.1f}% loading",
+        "Change": f"{'+' if _amt >= 0 else '−'} ₹{abs(_amt):.2f} L",
+        "Running total": f"₹{_running:.2f} L",
+    })
+    _parts.append(f"{'+' if _amt >= 0 else '−'} ₹{abs(_amt):.2f} L")
+_bridge.append({
+    "Step": "Collateral value (Loaded Market Value)",
+    "Basis": f"Total loading {result['total_loading_pct']:+.1f}%",
+    "Change": "",
+    "Running total": f"₹{result['loaded_market_value_lakhs']:.2f} L",
+})
+st.table(pd.DataFrame(_bridge).set_index("Step"))
+st.markdown(" ".join(_parts) + f" = **₹{result['loaded_market_value_lakhs']:.2f} L**")
+if abs(_running - result["loaded_market_value_lakhs"]) >= 0.005:
+    st.caption("Line items are rounded to two decimals, so they can differ from the total by ₹0.01 L.")
+
+st.markdown("**How the collateral value is built (full audit trail)**")
 st.write(
     "The Market Rate is the median HPI-adjusted listing price per sq.ft in this locality. "
     "Loadings are a lender policy schedule, to be calibrated with Hero Housing valuation data. "
@@ -243,7 +275,7 @@ breakdown.extend([
     {"Step": "Cross-check gap", "Detail": "Cross-check minus collateral value", "Amount": f"₹{gap:+.2f} lakhs"},
     {"Step": "Decision rule", "Detail": result["decision_rule"], "Amount": decision},
 ])
-st.dataframe(breakdown, hide_index=True, width="stretch", height=640)
+st.table(pd.DataFrame(breakdown).set_index("Step"))
 
 if result.get("circular_note"):
     st.info("No Circular Rate was entered, so the stamp-duty comparison was not applied. Enter a published guidance value to run that check.")
