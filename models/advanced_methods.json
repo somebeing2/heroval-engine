@@ -1,0 +1,202 @@
+{
+  "random_forest": {
+    "cv_mdape": 21.12,
+    "train_mdape": 12.09,
+    "test": {
+      "MdAPE": 22.63,
+      "MAPE": 36.71,
+      "P10": 25.38,
+      "P20": 45.46
+    },
+    "interval": {
+      "q": 0.5346,
+      "coverage_pct": 86.17,
+      "mean_width_lakhs": 147.06
+    },
+    "runtime_sec": 26.0
+  },
+  "spatial_residual_knn": {
+    "cv_mdape": 24.95,
+    "train_mdape": null,
+    "test": {
+      "MdAPE": 25.55,
+      "MAPE": 41.06,
+      "P10": 22.84,
+      "P20": 41.08
+    },
+    "interval": {
+      "q": 0.7224,
+      "coverage_pct": 90.59,
+      "mean_width_lakhs": 197.59
+    },
+    "runtime_sec": 1.8
+  },
+  "mlp": {
+    "cv_mdape": 20.84,
+    "train_mdape": 17.84,
+    "test": {
+      "MdAPE": 23.4,
+      "MAPE": 36.73,
+      "P10": 22.6,
+      "P20": 43.89
+    },
+    "interval": {
+      "q": 0.5681,
+      "coverage_pct": 87.91,
+      "mean_width_lakhs": 154.81
+    },
+    "runtime_sec": 25.1
+  },
+  "autogluon": {
+    "cv_mdape": 20.91,
+    "train_mdape": null,
+    "test": {
+      "MdAPE": 22.53,
+      "MAPE": 32.94,
+      "P10": 24.68,
+      "P20": 45.25
+    },
+    "interval": {
+      "q": 0.6588,
+      "coverage_pct": 91.05,
+      "mean_width_lakhs": 157.15
+    },
+    "runtime_sec": 1009.9,
+    "leaderboard": [
+      {
+        "model": "WeightedEnsemble_L3",
+        "score_val": -0.24817737004925247,
+        "eval_metric": "mean_absolute_percentage_error",
+        "pred_time_val": 1.25050687789917,
+        "fit_time": 98.38208293914795,
+        "pred_time_val_marginal": 0.0012118816375732422,
+        "fit_time_marginal": 0.09049701690673828,
+        "stack_level": 3,
+        "can_infer": true,
+        "fit_order": 10
+      },
+      {
+        "model": "WeightedEnsemble_L2",
+        "score_val": -0.2483113270077462,
+        "eval_metric": "mean_absolute_percentage_error",
+        "pred_time_val": 1.2342193126678467,
+        "fit_time": 75.93817400932312,
+        "pred_time_val_marginal": 0.0012097358703613281,
+        "fit_time_marginal": 0.05955982208251953,
+        "stack_level": 2,
+        "can_infer": true,
+        "fit_order": 6
+      },
+      {
+        "model": "CatBoost_BAG_L2",
+        "score_val": -0.2603160037375847,
+        "eval_metric": "mean_absolute_percentage_error",
+        "pred_time_val": 1.2492949962615967,
+        "fit_time": 98.29158592224121,
+        "pred_time_val_marginal": 0.016285419464111328,
+        "fit_time_marginal": 22.41297173500061,
+        "stack_level": 2,
+        "can_infer": true,
+        "fit_order": 9
+      },
+      {
+        "model": "CatBoost_BAG_L1",
+        "score_val": -0.26948553892393706,
+        "eval_metric": "mean_absolute_percentage_error",
+        "pred_time_val": 0.027644872665405273,
+        "fit_time": 42.93896460533142,
+        "pred_time_val_marginal": 0.027644872665405273,
+        "fit_time_marginal": 42.93896460533142,
+        "stack_level": 1,
+        "can_infer": true,
+        "fit_order": 4
+      },
+      {
+        "model": "XGBoost_BAG_L1",
+        "score_val": -0.28399360148692065,
+        "eval_metric": "mean_absolute_percentage_error",
+        "pred_time_val": 0.02610468864440918,
+        "fit_time": 2.5139834880828857,
+        "pred_time_val_marginal": 0.02610468864440918,
+        "fit_time_marginal": 2.5139834880828857,
+        "stack_level": 1,
+        "can_infer": true,
+        "fit_order": 5
+      },
+      {
+        "model": "LightGBMXT_BAG_L2",
+        "score_val": -0.28460832055939356,
+        "eval_metric": "mean_absolute_percentage_error",
+        "pred_time_val": 1.2959434986114502,
+        "fit_time": 80.0391047000885,
+        "pred_time_val_marginal": 0.06293392181396484,
+        "fit_time_marginal": 4.1604905128479,
+        "stack_level": 2,
+        "can_infer": true,
+        "fit_order": 7
+      },
+      {
+        "model": "LightGBM_BAG_L1",
+        "score_val": -0.2848054278444605,
+        "eval_metric": "mean_absolute_percentage_error",
+        "pred_time_val": 0.1024775505065918,
+        "fit_time": 4.217702865600586,
+        "pred_time_val_marginal": 0.1024775505065918,
+        "fit_time_marginal": 4.217702865600586,
+        "stack_level": 1,
+        "can_infer": true,
+        "fit_order": 2
+      },
+      {
+        "model": "LightGBM_BAG_L2",
+        "score_val": -0.2857876417030916,
+        "eval_metric": "mean_absolute_percentage_error",
+        "pred_time_val": 1.2902929782867432,
+        "fit_time": 80.20797419548035,
+        "pred_time_val_marginal": 0.05728340148925781,
+        "fit_time_marginal": 4.329360008239746,
+        "stack_level": 2,
+        "can_infer": true,
+        "fit_order": 8
+      }
+    ]
+  },
+  "tabpfn": {
+    "error": "TabPFNLicenseError: TabPFN requires a one-time license acceptance to download model weights\nfor local inference. Your datasets stay local and are never sent to Prior\nLabs, and TabPFN works offline once the weights are downloaded.\n\nThere is no interactive terminal available.\n\nTo authenticate in a non-interactive environment:\n  1. Open https://ux.priorlabs.ai in a browser and log in (or register)\n  2. Accept the license on the Licenses tab\n  3. Copy your API Key from https://ux.priorlabs.ai/account\n  4. Set the environment variable: export TABPFN_TOKEN=\"<your-api-key>\"\n     or in Python (before calling .fit()): import os; os.environ[\"TABPFN_TOKEN\"] = \"<your-api-key>\"",
+    "trace": "n3.12/site-packages/tabpfn/browser_auth.py\", line 695, in ensure_license_accepted\n    raise TabPFNLicenseError(\ntabpfn.errors.TabPFNLicenseError: TabPFN requires a one-time license acceptance to download model weights\nfor local inference. Your datasets stay local and are never sent to Prior\nLabs, and TabPFN works offline once the weights are downloaded.\n\nThere is no interactive terminal available.\n\nTo authenticate in a non-interactive environment:\n  1. Open https://ux.priorlabs.ai in a browser and log in (or register)\n  2. Accept the license on the Licenses tab\n  3. Copy your API Key from https://ux.priorlabs.ai/account\n  4. Set the environment variable: export TABPFN_TOKEN=\"<your-api-key>\"\n     or in Python (before calling .fit()): import os; os.environ[\"TABPFN_TOKEN\"] = \"<your-api-key>\"\n"
+  },
+  "caruana": {
+    "members": [
+      "mlp",
+      "autogluon",
+      "random_forest"
+    ],
+    "cv_mdape": 20.4,
+    "test": {
+      "MdAPE": 22.29,
+      "MAPE": 34.82,
+      "P10": 25.04,
+      "P20": 46.05
+    },
+    "interval": {
+      "q": 0.5598,
+      "coverage_pct": 88.05,
+      "mean_width_lakhs": 146.7
+    }
+  },
+  "split": {
+    "dev_rows": 32982,
+    "test_rows": 8311,
+    "features": [
+      "sqft",
+      "knn_rate",
+      "bhk",
+      "city_tier",
+      "lon",
+      "lat",
+      "knn_distance_km",
+      "rera"
+    ],
+    "runtime_sec": 1067.2
+  }
+}
