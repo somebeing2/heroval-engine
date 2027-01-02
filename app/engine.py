@@ -90,6 +90,13 @@ class HeroValEngine:
         self.benchmark = meta.get("benchmark_summary", {})
         rates = pd.read_csv(os.path.join(REPO_ROOT, "data", "processed", "locality_market_rates.csv"))
         city_rates = pd.read_csv(os.path.join(REPO_ROOT, "data", "processed", "city_market_rates.csv"))
+        mapping = pd.read_csv(os.path.join(REPO_ROOT, "data", "processed", "locality_canonical_map.csv"))
+        self.locality_map = {
+            (str(row.city), str(row.raw_locality)): str(row.canonical_locality)
+            for row in mapping.itertuples(index=False)
+            if row.action != "drop" and str(row.canonical_locality)
+        }
+        self.hidden_cities = {"Maharashtra"}
         self.locality_rates = {
             (str(row.city), str(row.locality)): row for row in rates.itertuples(index=False)
         }
@@ -110,12 +117,15 @@ class HeroValEngine:
         }
 
     def list_cities(self) -> List[str]:
-        return sorted(self.city_rates)
+        return sorted(city for city in self.city_rates if city not in self.hidden_cities)
+
+    def canonical_locality(self, city: str, locality: str) -> str:
+        return self.locality_map.get((city, locality), locality)
 
     def list_localities(self, city: str) -> List[Dict[str, Any]]:
         rows = []
         for (row_city, locality), row in self.locality_rates.items():
-            if row_city == city:
+            if row_city == city and int(row.sample_size) >= MIN_LOCALITY_N:
                 rows.append({
                     "locality": locality,
                     "median_rate_sqft": round(float(row.median_rate_sqft), 2),
@@ -127,6 +137,7 @@ class HeroValEngine:
     def resolve_market_rate(self, prop: Dict[str, Any]) -> Dict[str, Any]:
         city = str(prop.get("city") or "").strip()
         locality = str(prop.get("locality") or prop.get("micro_market") or "").strip()
+        locality = self.canonical_locality(city, locality)
         if "|" in locality and not city:
             city, locality = locality.split("|", 1)
         if locality.startswith(city + "_"):

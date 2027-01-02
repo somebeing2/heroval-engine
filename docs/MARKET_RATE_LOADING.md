@@ -29,7 +29,7 @@ Thresholds are configurable on each valuation request:
 
 ## Current demo example
 
-Whitefield, Bangalore, 1,200 sq.ft, with the default lender-policy loadings used by the Streamlit presets: Market Rate ₹9,945/sq.ft from 737 cleaned listings, loading +3%, loaded Market Value ₹122.92 lakhs. Circular Rate is left blank unless a published guidance value is entered.
+Whitefield, Bangalore, 1,200 sq.ft, with the default lender-policy loadings used by the Streamlit presets: Market Rate ₹9,947/sq.ft from 746 cleaned listings after spelling variants were merged, loading +3%, loaded Market Value ₹122.94 lakhs. Circular Rate is left blank unless a published guidance value is entered.
 
 ## Earlier synthetic prototype example
 
