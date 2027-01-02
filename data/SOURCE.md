@@ -16,7 +16,7 @@ Downloaded 1 January 2027. No portal or registration site was scraped.
 
 The published coordinate columns are swapped. `LONGITUDE` holds latitude and `LATITUDE` holds longitude. Training corrects that.
 
-## Downloaded, not mixed into the rate table
+## Also used for training and locality Market Rates
 
 - Dataset: Bengaluru House Price Data
 - Publisher page: https://www.kaggle.com/datasets/amitabhajoy/bengaluru-house-price-data
@@ -26,7 +26,7 @@ The published coordinate columns are swapped. `LONGITUDE` holds latitude and `LA
 - File: `data/raw/bengaluru_house_price_data.csv`
 - SHA-256: `23ddf71be7d79a259b62e125b9d56cb531f9d051b0da650c0fe7cc82365a1015`
 
-This file has locality, area, BHK and price, but no RERA flag and no coordinates. It was kept separate so the Market Rate table has one price definition.
+This file has locality, area, BHK and price, but no RERA flag and no coordinates. It is combined with the House Price Prediction Challenge listings in `adjust_and_benchmark.py` after the same sanity filters and its own RBI HPI adjustment (treated as 2018 listings, see below).
 
 ## Time adjustment
 
@@ -48,4 +48,4 @@ Assumptions:
 
 - Circular / guidance rates: no bulk Bengaluru guidance-value file with a reusable open licence was downloadable. Circular Rate stays a user input.
 - OpenStreetMap: not required once listing coordinates were available.
-- RBI HPI / NHB RESIDEX: not applied. The listing file has no transaction date, so a time adjustment would be invented.
+- NHB RESIDEX: not used. The RBI House Price Index is used for the time adjustment instead.
