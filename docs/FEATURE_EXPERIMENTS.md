@@ -36,7 +36,7 @@ kNN and location are the families that change generalisation. OSM alone barely h
 
 ## Combinations
 
-The full grid is in `models/feature_experiments.csv` (180 logged rows, including forward and backward steps).
+The full grid is in `experiments/feature_experiments.csv` (180 logged rows, including forward and backward steps).
 
 Best mean: `base+derived+location+osm_distance+knn`, MdAPE 21.813, std 0.552.
 

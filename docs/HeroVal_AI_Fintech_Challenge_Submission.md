@@ -1,6 +1,6 @@
 # HeroVal-AI: Next-Generation Hierarchical Geospatial Property Valuation & Risk Engine for India
 
-> **Credit-panel note (January 2027).** This prototype is decision support. It does not replace an empanelled valuer and does not auto-sanction a loan. It was trained and checked on real listing rows from the House Price Prediction Challenge file (about 2020, GPL-2) and the Bengaluru House Price Data file (mostly 2018, CC0), after cleaning and an RBI House Price Index adjustment to Q2 FY2026-27. Those prices are listing / asking prices, not registered sale-deed prices. Loadings are a lender policy schedule, not estimates from these files. A production version would train on registered deeds and Hero Housing's own valuation history. The reported Fair Market Value is the Loaded Market Value, using a locality median listing rate when the locality has at least 10 cleaned listings. Circular Rate is a user-supplied statutory reference. No Bengaluru guidance-value table with a reusable open licence was downloadable, so no Circular Rate is invented. On a random holdout the locality-median baseline MdAPE is 14.50% and the LightGBM cross-check MdAPE is 15.73%. On a locality-grouped holdout the model MdAPE is 20.32% and the baseline is 24.54%. These are listing-price results, not a claim against live AVMs.
+> **Credit-panel note (January 2027).** This prototype is decision support. It does not replace an empanelled valuer and does not auto-sanction a loan. It was trained and checked on real listing rows from the House Price Prediction Challenge file (about 2020, GPL-2) and the Bengaluru House Price Data file (mostly 2018, CC0), after cleaning and an RBI House Price Index adjustment to Q2 FY2026-27. Those prices are listing / asking prices, not registered sale-deed prices. Loadings are a lender policy schedule, not estimates from these files. A production version would train on registered deeds and Hero Housing's own valuation history. The reported Fair Market Value is the Loaded Market Value, using a locality median listing rate when the locality has at least 10 cleaned listings. Circular Rate is a user-supplied statutory reference. No Bengaluru guidance-value table with a reusable open licence was downloadable, so no Circular Rate is invented. On the untouched locality-grouped test, the random-forest cross-check MdAPE is 22.90% and the locality or city median baseline MdAPE is 25.84%. The forest MAPE is 36.52%, worse than the baseline MAPE of 34.87%, so the collateral value stays the loaded Market Rate. The calibrated range covered 84.12% of those held-out listing prices. These are listing-price results, not a claim against live AVMs.
 
 **Hero Housing Fintech Challenge – Problem Statement 1 Submission**  
 **Track:** AI-Powered Digital Property Valuation Engine for India  
@@ -24,10 +24,10 @@ To permanently resolve this challenge, we introduce **HeroVal-AI**: an end-to-en
 
 | Metric | Existing Indian Portal AVMs | Govt Circle Rate Baseline | **HeroVal-AI Engine** | Impact for Hero Housing Finance |
 | :--- | :---: | :---: | :---: | :---: |
-| **Median Absolute % Error (MdAPE)** | Locality median × area: 14.50% random / 24.54% grouped | Not scored; Circular Rate is user input | **LightGBM 15.73% random / 20.32% grouped** | Real listing holdout, not deeds |
-| **P10 Accuracy ($\le \pm 10\%$ error)** | Baseline 37.33% random | — | **33.01% random / 26.88% grouped** | Listing holdout |
-| **P20 Accuracy ($\le \pm 20\%$ error)** | Baseline 63.18% random | — | **59.30% random / 49.28% grouped** | Listing holdout |
-| **Loaded Market Rate formula** | Same as locality median × area | — | **Applied loading is 0%** | Within-city listing associations were near zero |
+| **Median Absolute % Error (MdAPE)** | Locality or city median × area: 25.84% | Not scored; Circular Rate is user input | **Random forest cross-check 22.90%** | Untouched locality-grouped listing test |
+| **MAPE** | Baseline 34.87% | — | **36.52%** | Forest is worse on average error |
+| **P10 / P20** | Baseline 21.51% / 39.91% | — | **25.20% / 45.30%** | Listing holdout |
+| **Loaded Market Rate formula** | Same as locality median × area | — | **Lender policy loadings** | Not estimated from the listing files |
 | **Turnaround Time (TAT)** | Physical valuation | N/A | **Prototype, sub-second locally** | Not a production SLA |
 | **Confidence** | — | — | **Prototype conformal band on the model cross-check** | Not a live-transaction guarantee |
 | **Explainability** | — | — | **Loading amounts on Market Rate** | Not TreeSHAP |
