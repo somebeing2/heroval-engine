@@ -33,6 +33,8 @@ Untouched locality-grouped test of HPI-adjusted listing prices. Lower MdAPE and 
 
 The forest is better on median error and worse on average error, so it is not used as the collateral value. The calibrated range covered 84.12% of those held-out listing prices. It is not a 90% guarantee on unseen localities.
 
+Locality spellings were merged with a reviewed map in `data/processed/locality_canonical_map.csv`. The dropdown shows canonical localities with at least 10 listings. That cleanup did not change the grouped-test model metrics, because the cross-check does not use locality names.
+
 ## Limitations
 
 - Listing prices, not deeds.

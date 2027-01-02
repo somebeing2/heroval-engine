@@ -60,6 +60,18 @@ PRESETS = {
         "floor": 2, "total_floors": 8, "age_years": 0.0, "amenities_score": 4,
         "parking": False, "corner": False, "view": False, "circle": 0.0,
     },
+    "Whitefield below an example Circular Rate — refer": {
+        "city": "Bangalore", "locality": "Whitefield", "carpet_sqft": 1200, "bhk": 2,
+        "rera_approved": 1, "ready_to_move": 1, "under_construction": 0, "resale": 1,
+        "floor": 4, "total_floors": 12, "age_years": 3.0, "amenities_score": 8,
+        "parking": True, "corner": False, "view": False, "circle": 15000.0,
+    },
+    "Jagatpura, Jaipur — desk review": {
+        "city": "Jaipur", "locality": "Jagatpura", "carpet_sqft": 1100, "bhk": 2,
+        "rera_approved": 1, "ready_to_move": 1, "under_construction": 0, "resale": 1,
+        "floor": 4, "total_floors": 10, "age_years": 3.0, "amenities_score": 8,
+        "parking": True, "corner": False, "view": False, "circle": 0.0,
+    },
 }
 
 st.title("HeroVal collateral review")
@@ -77,7 +89,14 @@ cities = engine.list_cities()
 city = st.sidebar.selectbox("City", cities, index=cities.index(preset["city"]), key=f"city-{key}")
 localities = [row["locality"] for row in engine.list_localities(city)]
 default_locality = preset["locality"] if preset["locality"] in localities else localities[0]
-locality = st.sidebar.selectbox("Locality", localities, index=localities.index(default_locality), key=f"loc-{key}")
+counts = {row["locality"]: row["sample_size"] for row in engine.list_localities(city)}
+locality = st.sidebar.selectbox(
+    "Locality",
+    localities,
+    index=localities.index(default_locality),
+    format_func=lambda name: f"{name} ({counts.get(name, 0)})",
+    key=f"loc-{key}",
+)
 sqft = st.sidebar.number_input("Listed area (sq.ft)", min_value=300.0, value=float(preset["carpet_sqft"]), key=f"sqft-{key}")
 bhk = st.sidebar.number_input("BHK", min_value=1, max_value=10, value=int(preset["bhk"]), key=f"bhk-{key}")
 rera = st.sidebar.checkbox("RERA registered", value=bool(preset["rera_approved"]), key=f"rera-{key}")
@@ -93,7 +112,7 @@ corner = st.sidebar.checkbox("Corner or wide frontage", value=bool(preset["corne
 view = st.sidebar.checkbox("View", value=bool(preset["view"]), key=f"view-{key}")
 market_override = st.sidebar.number_input("Market Rate override (₹/sq.ft, optional)", min_value=0.0, value=0.0, key=f"mkt-{key}")
 circle = st.sidebar.number_input(
-    "Circular Rate (₹/sq.ft, optional)",
+    "Circular Rate (₹/sq.ft, optional example input)",
     min_value=0.0,
     value=float(preset["circle"]),
     key=f"circle-{key}",
@@ -166,7 +185,7 @@ st.dataframe(
         for row in result["loading_breakdown"]
     ],
     hide_index=True,
-    use_container_width=True,
+    width="stretch",
 )
 
 if result.get("circular_note"):
