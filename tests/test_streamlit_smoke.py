@@ -21,10 +21,19 @@ def test_streamlit_presets_and_edge_inputs():
     app.run()
     assert not app.exception
     assert any("Collateral value" in str(metric.label) for metric in app.metric)
+    page = " ".join(
+        [str(item.value) for item in app.markdown]
+        + [str(item.value) for item in app.caption]
+        + [str(item.value) for item in app.info]
+    )
+    assert "House Price Prediction Challenge" in page
+    assert "Bengaluru House Price Data" in page
+    assert "TreeSHAP" in page
 
     for preset in PRESETS:
         app.sidebar.selectbox[0].set_value(preset).run()
         assert not app.exception, preset
+        assert any("Collateral value" in str(metric.label) for metric in app.metric)
 
     app.sidebar.number_input[0].set_value(300.0).run()
     assert not app.exception

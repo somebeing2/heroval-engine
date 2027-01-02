@@ -4,6 +4,8 @@ Decision support for Hero Housing Finance collateral review. The live demo is [h
 
 The reported collateral value is the loaded locality Market Rate. A random forest is shown only as a cross-check. The tool does not replace an empanelled valuer and does not sanction a loan.
 
+The Streamlit demo lists the data sources, a step-by-step breakdown of the collateral value, and a TreeSHAP explanation of the random-forest cross-check. That explanation does not explain the collateral value, which is the loaded Market Rate formula.
+
 ## How the valuation works
 
 1. Market Rate is the median listing price per sq.ft in the locality, after an RBI House Price Index adjustment, when that locality has at least 10 cleaned listings. Otherwise the city median is used and flagged.
